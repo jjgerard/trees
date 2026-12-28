@@ -1,6 +1,6 @@
-// A small panel to try out marking in the tree editor (skill 1: heads and projection).
+// A small panel to try out marking in the tree editor, skill by skill.
 // It loads only if the browser can import modules (not from file://), and shows its button only then.
-import { mark } from './marking.js';
+import { mark, SKILLS } from './marking.js?v=2';
 
 const TS = window.TreeStudio && window.TreeStudio.marking;
 const btn = document.getElementById('btn-mark-demo');
@@ -15,11 +15,17 @@ const SENTENCES = [
   { text: 'Pat will see dogs in parks', words: ['Pat', 'will', 'see', 'dogs', 'in', 'parks'],
     key: "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V' [V see] [NP [N' [N dogs]]]] [PP [P' [P in] [NP [N' [N parks]]]]]]]]]",
     flawed: "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [NP [N' [N' [N dogs]] [PP [P in] [NP [N' [N parks]]]]]]]]]]" },
+  { text: 'Pat will see the dogs', words: ['Pat', 'will', 'see', 'the', 'dogs'],
+    key: "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [DP [D' [D the] [NP [N' [N dogs]]]]]]]]]",
+    flawed: "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [NP [Det the] [N' [N dogs]]]]]]]" },
+  { text: 'Pat will think that dogs can swim', words: ['Pat', 'will', 'think', 'that', 'dogs', 'can', 'swim'],
+    key: "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V think] [CP [C' [C that] [IP [NP [N' [N dogs]]] [I' [I can] [VP [V' [V swim]]]]]]]]]]]",
+    flawed: "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V think] [IP [C that] [IP [NP [N' [N dogs]]] [I' [I can] [VP [V' [V swim]]]]]]]]]]" },
 ];
 
 if (TS && btn) {
   btn.hidden = false;
-  let panel = null, cur = SENTENCES[0], attempts = 0, passedAt = 0;
+  let panel = null, cur = SENTENCES[0], attempts = 0;
 
   const el = (tag, attrs, parent, text) => {
     const e = document.createElement(tag);
@@ -37,7 +43,7 @@ if (TS && btn) {
     mn.onclick = () => setMin(!panel.classList.contains('min'));
     const narrow = () => window.matchMedia('(max-width: 900px)').matches;
     el('h3', {}, panel, 'Marking demo');
-    el('div', { className: 'sub' }, panel, 'Skill 1: heads and projection. Build the tree, then Check.');
+    el('div', { className: 'sub' }, panel, 'Build the tree, then Check. Movement is not marked yet.');
     const sel = el('select', {}, panel);
     SENTENCES.forEach((s, i) => el('option', { value: i }, sel, s.text));
     const sent = el('div', { className: 'sent' }, panel, cur.text);
@@ -50,8 +56,8 @@ if (TS && btn) {
     const res = el('div', { className: 'res' }, panel);
     res.hidden = true;
 
-    const reset = () => { attempts = 0; passedAt = 0; res.hidden = true; TS.setMarks(null); };
-    sel.onchange = () => { cur = SENTENCES[+sel.value]; sent.textContent = cur.text; reset(); };
+    const reset = () => { res.hidden = true; TS.setMarks(null); };
+    sel.onchange = () => { cur = SENTENCES[+sel.value]; sent.textContent = cur.text; attempts = 0; reset(); };
     // on a phone the box shrinks out of the way once the tree is on the page, and grows again to show the result
     start.onclick = () => { reset(); TS.startWords(cur.words); if (narrow()) setMin(true); };
     flawed.onclick = () => { reset(); TS.loadBracket(cur.flawed); if (narrow()) setMin(true); };
@@ -70,22 +76,25 @@ if (TS && btn) {
       const m = new Map();
       for (const n of r.nodes) m.set(n.ref, n.status);
       TS.setMarks(m);
-      const skill = r.skills['heads-projection'];
-      const head = el('div', {}, res);
-      if (skill.pass) {
-        res.className = 'res pass';
-        if (!passedAt) passedAt = attempts;
-        el('b', {}, head, '✓ Heads and projection: passed');
-        if (passedAt === 1) el('b', { className: 'badge' }, head, '★ clean pass, first try');
-        else el('div', {}, res, `Passed on check ${passedAt}. A pass stays passed.`);
-      } else {
-        res.className = 'res fail';
-        el('b', {}, head, `Not yet. ${skill.wrongNodeIds.length === 1 ? '1 node needs' : skill.wrongNodeIds.length + ' nodes need'} another look (shown in red).`);
+      res.className = r.complete ? 'res pass' : 'res fail';
+      el('b', {}, el('div', {}, res), r.complete ? '✓ Everything is right' : 'Not yet. Red nodes and the notes below show where to look.');
+
+      const skills = el('ul', { className: 'skills' }, res);
+      for (const [id, { name }] of Object.entries(SKILLS)) {
+        const k = r.skills[id];
+        if (!k.tested) continue;                             // this sentence does not test it, or there is nothing to judge yet
+        el('li', { className: k.pass ? 'ok' : 'no' }, skills, k.pass ? `✓ ${name}` : `✗ ${name}: not yet`);
+      }
+
+      const notes = [];
+      for (const n of r.nodes) for (const x of n.reasons) notes.push({ lab: n.label, text: x.message });
+      for (const h of r.hints) notes.push({ text: h.message });
+      if (notes.length) {
         const ul = el('ul', {}, res);
-        for (const n of r.nodes.filter(x => x.status === 'wrong')) {
+        for (const note of notes) {
           const li = el('li', {}, ul);
-          el('span', { className: 'lab' }, li, n.label + ': ');
-          li.appendChild(document.createTextNode(n.reasons.map(x => x.message).join(' ')));
+          if (note.lab) el('span', { className: 'lab' }, li, note.lab + ': ');
+          li.appendChild(document.createTextNode(note.text));
         }
         el('div', { className: 'sub' }, res, 'Fix it and press Check again. Editing clears the red.');
       }

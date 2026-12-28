@@ -53,6 +53,16 @@ Grading is **pass/fail per skill**, not per tree. The aim is that every student 
 | 6. Accounts and classes | Worker + D1; class join codes; teacher grid of students x skills (pass / in progress / not started); server-side marking. | Teacher and student can run an assignment end to end. |
 | 7. Polish and privacy | Accessibility (a second cue besides red), mobile, README/About data-handling statement (the README currently says nothing is stored on a server). | |
 
+## Where the build is
+
+Phase 1 covers skills 1-10 (`marking.js`, tests in `test/`). Movement (skill 11) is not marked: the engine does not get the arrows yet.
+
+Choices the engine makes that a teacher may want to change:
+- TP and IP are treated as the same thing.
+- A node may have more than two daughters only where the key's does.
+- Categories and binary branching are left unjudged, not failed, where the student has not made the group at all.
+- "Something is missing" hints name the skill and the words concerned, never the key's labels.
+
 ## Open questions
 
 - Is "correct on N items" the right pass rule, or should it be a fixed set of required trees?

@@ -325,6 +325,9 @@ body.gloss-tab #g-page { display: flex; }
 #mark-demo ul { margin: 6px 0 0; padding-left: 18px; }
 #mark-demo li { margin: 4px 0; }
 #mark-demo li .lab { font-weight: 600; color: var(--bad); }
+#mark-demo ul.skills { list-style: none; padding-left: 0; }
+#mark-demo ul.skills li { margin: 2px 0; }
+#mark-demo ul.skills li.no { color: var(--bad); font-weight: 600; }
 #mark-demo .mn { position: absolute; top: 8px; right: 36px; border: 0; background: none; font-size: 16px; padding: 0 6px; }
 #mark-demo.min > :not(h3):not(.act):not(.x):not(.mn):not(.res) { display: none; }
 #mark-demo.min .res { padding: 4px 8px; margin-top: 4px; }
