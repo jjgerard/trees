@@ -52,7 +52,8 @@ const DEFAULT_OPTS = () => ({
 let doc = null;               // { nextId, root, arrows:[{id,from,to,depth,label,dash,color}], opts }
 let fmt = 'bracket';          // how the text box writes the tree
 let sel = null;               // { kind:'node'|'arrow', id }
-let marks = null;             // marking demo: Map of node id (string) -> 'ok' | 'wrong', painted behind the labels; cleared by any edit
+let marks = null;             // marking: Map of node id (string) -> 'ok' | 'wrong', painted behind the labels; cleared by any edit
+let space = null, parked = null;   // set while the Marking tab borrows the editor; parked holds the Trees tab's own page
 let view = { x: 0, y: 0, k: 2 };
 let L = null, bounds = null;  // layout of the current doc and the bounds of what is drawn
 let ui = { mode: 'build', text: false, cat: 'X', zero: true };   // saved with the page, but not part of the tree
@@ -734,6 +735,10 @@ function edit(fn, key) {
   changed();
 }
 function changed(opts) {
+  if (space) {                                        // an edit the borrowing tab does not allow is taken straight back
+    if (space.allows(doc.roots.map(plainTree))) space.good = snapshot();
+    else { doc = JSON.parse(space.good); sel = null; toast('The words stay as given'); }
+  }
   marks = null;
   pruneArrows();
   render();
@@ -883,8 +888,8 @@ if (PHOTO_ENDPOINT) {
   document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
   for (const id of ['photo-file', 'photo-cam']) $(id).addEventListener('change', e => { readPhoto(e.target.files[0]); e.target.value = ''; });
   stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
-  stage.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); readPhoto(f); } });
-  document.addEventListener('paste', e => { if (document.body.classList.contains('gloss-tab')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); readPhoto(f); } });
+  stage.addEventListener('drop', e => { if (space) return e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); readPhoto(f); } });
+  document.addEventListener('paste', e => { if (space || document.body.classList.contains('gloss-tab')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); readPhoto(f); } });
 }
 
 // ------------------------------------------------------------------ inline retyping
@@ -1640,9 +1645,11 @@ for (const d of document.querySelectorAll('dialog')) {
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null;
+const saveNow = () => { try { localStorage.setItem(STORE, JSON.stringify({ doc, fmt, ui })); } catch (e) { /* full or blocked */ } };
 function save() {
+  if (space) { space.onSave(doc); return; }           // the borrowed page is stored by its tab, never over the Trees page
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify({ doc, fmt, ui })); } catch (e) { /* full or blocked */ } }, 200);
+  saveTimer = setTimeout(saveNow, 200);
 }
 let toastTimer = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200); }
@@ -1664,7 +1671,7 @@ function start() {
   pendingFit = !stage.clientWidth;                      // opened on the Glosses tab: the drawing is hidden, so fit it when it is first shown
 }
 start();
-// ------------------------------------------------------------------ hooks for the marking demo (marking-demo.js)
+// ------------------------------------------------------------------ hooks for the Marking tab (marking-tab.js)
 const plainTree = n => {                          // the editor's tree as plain { label, children, word, tri, ref } for marking.js
   const kids = [];
   for (const c of n.children) {
@@ -1676,19 +1683,41 @@ const plainTree = n => {                          // the editor's tree as plain 
   if (n.tri) o.tri = true;
   return o;
 };
-const markingHooks = {
+function redraw() { sel = null; marks = null; lastKey = null; render(); refreshUI(); syncSource(); }
+const editorHooks = {
   trees: () => doc.roots.map(plainTree),
   setMarks: m => { marks = m; render(); },
-  loadBracket: src => loadSource(src),
-  startWords: words => {                          // the sentence's words as loose pieces, ready to be built on
-    edit(() => {
-      doc.roots = words.map((w, i) => Object.assign(newNode(w, { word: true }), { dx: i * 46, dy: 120, placed: true }));
-      doc.arrows = []; sel = null;
-    });
-    fit();
+  studio: () => { const d = parked ? parked.doc : doc; return { trees: d.roots.map(plainTree), arrows: d.arrows.length }; },
+  // Show another page: `saved` if there is one, else the words as loose pieces ready to be built on.
+  open({ saved, words, allows, onSave }) {
+    closeEditor(false); cancelArmed();
+    if (!space) { clearTimeout(saveTimer); saveNow(); parked = { doc, undoStack, redoStack, view: Object.assign({}, view) }; }
+    space = null;
+    if (saved) doc = normDoc(JSON.parse(JSON.stringify(saved)));
+    else {
+      doc = { nextId: 1, roots: [], arrows: [], opts: DEFAULT_OPTS() };
+      let x = 0;
+      doc.roots = words.map(w => {
+        const half = Math.max(20, w.length * 3.5 + 6);
+        x += half * 2;
+        return newNode(w, { word: true, dx: x - half, dy: 120, placed: true });
+      });
+    }
+    undoStack = []; redoStack = [];
+    space = { allows, onSave, good: snapshot() };
+    redraw(); fit();
+  },
+  close() {
+    if (!space) return;
+    closeEditor(false); cancelArmed();
+    space = null;
+    ({ doc, undoStack, redoStack, view } = parked);
+    parked = null;
+    redraw(); applyView();
+    if (stage.clientWidth) fit(); else pendingFit = true;
   },
 };
-window.TreeStudio = { marking: markingHooks, PHOTO_ENDPOINT, photoToJpeg, toast, download, onShow: () => { if (pendingFit && stage.clientWidth) { pendingFit = false; fit(); } render(); applyView(); } };     // used by gloss.js
+window.TreeStudio = { editor: editorHooks, PHOTO_ENDPOINT, photoToJpeg, toast, download, onShow: () => { if (pendingFit && stage.clientWidth) { pendingFit = false; fit(); } render(); applyView(); } };     // used by gloss.js and marking-tab.js
 // a font that finishes loading after the first paint changes the widths: draw again once the browser is ready
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { render(); });
 

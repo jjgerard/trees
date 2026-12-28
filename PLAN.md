@@ -56,6 +56,7 @@ Grading is **pass/fail per skill**, not per tree. The aim is that every student 
 ## Where the build is
 
 Phase 1 covers skills 1-10 (`marking.js`, tests in `test/`). Movement (skill 11) is not marked: the engine does not get the arrows yet.
+Phase 2 is the **Marking** tab (`marking-tab.js`, `assignment.js`). It records each sentence as done or not; the per-skill ledger is phase 3.
 
 Choices the engine makes that a teacher may want to change:
 - TP and IP are treated as the same thing.

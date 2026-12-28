@@ -39,6 +39,19 @@ The **Glosses** tab sets out interlinear glossed examples: each word of the exam
 - **📷 Photo** reads glossed examples from a photo or a page of a book. Check every word: handwriting, special characters and the
   word-by-word pairing can all be misread. It uses the same small proxy as the tree photo reader; redeploy `worker/` to turn it on.
 
+## Marking (the third tab)
+
+Students build the X-bar tree for each sentence of an assignment and press **Check**: wrong nodes turn red, a hint names what
+is missing without giving the answer, and each skill the sentence tests (complements, adjuncts, PP attachment and so on, see
+`PLAN.md`) is shown as passed or not yet. The sentence's words are locked. Movement is not marked yet.
+
+- **Making an assignment.** Draw an answer on the **Trees** tab, then on **Marking → Make an assignment** add it. Add more
+  sentences, and other accepted answers for a sentence, the same way. Share it as a link or a `.json` file.
+- **Practice only.** There are no accounts: progress stays in the student's browser, and the answers travel inside the link
+  or file, so it is not suitable for graded work.
+
+The checker is `marking.js` (no dependencies); `npm test` runs its tests.
+
 ## Keyboard
 
 Press **?** (or the **Keys** button) for the full list. The main ones: arrows walk the tree; **Tab** / **F1** add a
