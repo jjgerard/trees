@@ -2,9 +2,12 @@
 // a teacher makes assignments out of trees drawn on the Trees tab. Practice mode: the answers are in the assignment.
 // It loads only if the browser can import modules (not from file://), and shows its tab only then.
 import { mark, SKILLS } from './marking.js?v=2';
-import { SAMPLE, toBracket, keyProblems, wordsOf, readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=1';
+import { SAMPLE, toBracket, keyProblems, wordsOf, coverage, readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=2';
+import { record, standing, sentenceKey, localStore } from './ledger.js?v=1';
 
 const TS = window.TreeStudio;
+const store = localStore({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) });
+let ledger = null;                       // the student's skill record; loaded before the tab is offered
 const STORE = 'trees-studio-mark-v1';
 const $ = id => document.getElementById(id);
 const el = (tag, attrs, parent, text) => {
@@ -15,8 +18,8 @@ const el = (tag, attrs, parent, text) => {
   return e;
 };
 
-// S = { current: assignment, progress: { [id]: { at, items: [{ draft, checks, done, clean }] } }, making: { title, items } }
-let S = { current: SAMPLE, progress: {}, making: { title: '', items: [] } };
+// S = { current: assignment, progress: { [id]: { at, items: [{ draft, done }] } }, making: { title, need, items } }
+let S = { current: SAMPLE, progress: {}, making: { title: '', need: 2, items: [] } };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE));
   if (saved) S = Object.assign(S, saved);
@@ -25,7 +28,7 @@ try {
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
 
 const idOf = a => { let h = 0; for (const c of JSON.stringify(a)) h = (h * 31 + c.charCodeAt(0)) | 0; return String(h); };
-const progress = () => (S.progress[idOf(S.current)] ||= { at: 0, items: S.current.items.map(() => ({ draft: null, checks: 0, done: false, clean: false })) });
+const progress = () => (S.progress[idOf(S.current)] ||= { at: 0, items: S.current.items.map(() => ({ draft: null, done: false })) });
 const onTab = () => document.body.classList.contains('mark-tab');
 
 // ---------------------------------------------------------------- the editor
@@ -51,7 +54,27 @@ function openItem() {
 }
 
 // ---------------------------------------------------------------- the panel
-function render(result) {
+const tallies = new Map();               // coverage() marks every key, so work it out once per assignment
+const covered = a => { if (!tallies.has(a)) tallies.set(a, coverage(a)); return tallies.get(a); };
+
+function renderSkills() {
+  const a = S.current, here = covered(a), list = $('mk-skills');
+  list.textContent = '';
+  let passed = 0, total = 0;
+  for (const [id, { name, blurb }] of Object.entries(SKILLS)) {
+    const s = standing(ledger, id);
+    if (!here[id] && !s.count) continue;
+    total++;
+    const li = el('li', { title: blurb, className: s.passed ? 'ok' : '' }, list);
+    el('span', {}, li, name);
+    if (s.passed) { passed++; el('b', {}, li, s.star ? '✓ passed ★' : '✓ passed'); }
+    else el('b', {}, li, `${Math.min(s.count, a.need)} of ${a.need}`);
+  }
+  $('mk-skills-head').textContent = `Your skills: ${passed} of ${total} passed`;
+  $('mk-skills-note').textContent = `A skill is passed when it is right in ${a.need === 1 ? 'one sentence' : a.need + ' different sentences'}. A pass is kept. ★ means right first time.`;
+}
+
+function render(result, newly = []) {
   const p = progress(), a = S.current, item = a.items[p.at], st = p.items[p.at];
   $('mk-title').textContent = a.title;
   const nav = $('mk-nav'); nav.textContent = '';
@@ -62,6 +85,7 @@ function render(result) {
   $('mk-sentence').textContent = item.sentence;
   const done = p.items.filter(s => s.done).length;
   $('mk-count').textContent = done === a.items.length ? `All ${done} sentences done.` : `${done} of ${a.items.length} done.`;
+  renderSkills();
   const res = $('mk-result');
   if (result === undefined) { res.hidden = true; return; }
   res.hidden = false; res.textContent = ''; res.className = 'res';
@@ -69,7 +93,8 @@ function render(result) {
 
   res.className = result.complete ? 'res pass' : 'res fail';
   el('b', {}, el('div', {}, res), result.complete ? '✓ Everything is right' : 'Not yet. Red nodes and the notes below show where to look.');
-  if (result.complete && st.clean) el('div', { className: 'badge' }, res, '★ Clean pass, first try');
+  if (result.complete && ledger.first[sentenceKey(wordsOf(item.keys[0]))]?.complete) el('div', { className: 'badge' }, res, '★ Right first time');
+  if (newly.length) el('div', { className: 'badge' }, res, `Skill${newly.length > 1 ? 's' : ''} passed: ${newly.map(id => SKILLS[id].name).join(', ')}`);
   const skills = el('ul', { className: 'skills' }, res);
   for (const [id, { name, blurb }] of Object.entries(SKILLS)) {
     const k = result.skills[id];
@@ -100,11 +125,12 @@ function check() {
   let r;
   try { r = mark(trees[0], item.keys); } catch (e) { return render('Could not read that tree.'); }
   if (!r.wordsMatch) { TS.editor.setMarks(null); return render(`The words should read “${wordsOf(item.keys[0]).join(' ')}”, left to right. Check their order.`); }
-  st.checks++;
-  if (r.complete) { st.done = true; if (st.checks === 1) st.clean = true; }
+  if (r.complete) st.done = true;
   save();
+  const newly = record(ledger, wordsOf(item.keys[0]), r, S.current.need);
+  store.save(ledger);
   TS.editor.setMarks(new Map(r.nodes.map(n => [n.ref, n.status])));
-  render(r);
+  render(r, newly);
 }
 
 function use(assignment) {
@@ -115,7 +141,7 @@ function use(assignment) {
 
 // ---------------------------------------------------------------- making an assignment
 const fail = lines => { const e = $('mk-error'); e.textContent = lines.join('\n'); e.hidden = !lines.length; };
-const making = () => readAssignment({ format: 'trees-assignment', version: 1, title: S.making.title, items: S.making.items });
+const making = () => readAssignment({ format: 'trees-assignment', version: 1, title: S.making.title, need: S.making.need, items: S.making.items });
 
 // the one tree drawn on the Trees tab, as a key; null (and says why) if it will not do
 function studioKey() {
@@ -146,6 +172,10 @@ function renderMaking() {
     el('button', {}, row, 'Remove').onclick = () => { S.making.items.splice(i, 1); fail([]); save(); renderMaking(); };
   });
   for (const id of ['mk-download', 'mk-link', 'mk-try']) $(id).disabled = !S.making.items.length;
+  $('mk-make-need').value = S.making.need || 2;
+  const short = S.making.items.length ? Object.entries(coverage(making())).filter(([, n]) => n < (S.making.need || 2)) : [];
+  $('mk-short').hidden = !short.length;
+  $('mk-short').textContent = 'Too few sentences for students to pass: ' + short.map(([id, n]) => `${SKILLS[id].name} (${n})`).join(', ') + '.';
 }
 
 function wire() {
@@ -167,6 +197,7 @@ function wire() {
   $('mk-sample').onclick = () => use(SAMPLE);
 
   $('mk-make-title').oninput = e => { S.making.title = e.target.value; save(); };
+  $('mk-make-need').onchange = e => { S.making.need = +e.target.value; save(); renderMaking(); };
   $('mk-add').onclick = () => {
     const key = studioKey();
     if (!key) return;
@@ -199,6 +230,7 @@ async function fromLink() {
 }
 
 if (TS && TS.editor) {
+  ledger = await store.load();
   wire();
   $('tab-mark').hidden = false;
   document.addEventListener('studio-tab', show);

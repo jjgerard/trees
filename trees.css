@@ -330,6 +330,12 @@ body.mark-tab #parts [data-tile=tri], body.mark-tab #parts [data-tile=word], bod
 #mk .res ul.skills { list-style: none; padding-left: 0; }
 #mk .res ul.skills li { margin: 2px 0; }
 #mk .res ul.skills li.no { color: var(--bad); font-weight: 600; }
+#mk-ledger { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+#mk-ledger h4 { margin: 0 0 4px; }
+#mk-skills { list-style: none; margin: 0 0 6px; padding: 0; }
+#mk-skills li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+#mk-skills li b { white-space: nowrap; font-weight: 600; color: var(--muted); }
+#mk-skills li.ok b { color: #2e7d32; }
 #mk details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 #mk summary { cursor: pointer; font-weight: 600; }
 #mk ol { padding-left: 20px; }

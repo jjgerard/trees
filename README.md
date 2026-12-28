@@ -44,6 +44,8 @@ The **Glosses** tab sets out interlinear glossed examples: each word of the exam
 Students build the X-bar tree for each sentence of an assignment and press **Check**: wrong nodes turn red, a hint names what
 is missing without giving the answer, and each skill the sentence tests (complements, adjuncts, PP attachment and so on, see
 `PLAN.md`) is shown as passed or not yet. The sentence's words are locked. Movement is not marked yet.
+A skill is **passed** once it is right in 2 different sentences (the teacher can choose 1 to 3) and stays passed; getting it
+right on the first try earns a star.
 
 - **Making an assignment.** Draw an answer on the **Trees** tab, then on **Marking → Make an assignment** add it. Add more
   sentences, and other accepted answers for a sentence, the same way. Share it as a link or a `.json` file.

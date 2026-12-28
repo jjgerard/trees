@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=15">
+<link rel="stylesheet" href="trees.css?v=16">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
@@ -161,6 +161,11 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
         <div class="btns"><button class="strong" id="mk-check">Check</button><button id="mk-restart">Start again</button></div>
         <div id="mk-result" class="res" role="status" hidden></div>
         <div class="muted" id="mk-count"></div>
+        <section id="mk-ledger">
+          <h4 id="mk-skills-head">Your skills</h4>
+          <ul id="mk-skills"></ul>
+          <div class="muted" id="mk-skills-note"></div>
+        </section>
         <details>
           <summary>Assignments</summary>
           <div class="btns"><button id="mk-open">Open an assignment file…</button><button id="mk-sample">Practice sentences</button></div>
@@ -171,9 +176,11 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
           <p class="muted">Draw an answer on the <b>Trees</b> tab, come back here and add it. Students get its words, not the tree.
             This is for practice: the answers travel inside the file or link, so someone determined can read them.</p>
           <label class="f">Title <input type="text" id="mk-make-title" maxlength="120" placeholder="Week 3: PP attachment"></label>
+          <label class="f">Sentences needed to pass a skill <select id="mk-make-need"><option>1</option><option selected>2</option><option>3</option></select></label>
           <div class="btns"><button class="strong" id="mk-add">+ Add the tree on the Trees tab</button></div>
           <div id="mk-error" role="alert" hidden></div>
           <ol id="mk-make-list"></ol>
+          <p class="muted" id="mk-short" hidden></p>
           <div class="btns"><button id="mk-download">Download file</button><button id="mk-link">Copy link</button><button id="mk-try">Try it</button></div>
         </details>
       </div>
@@ -490,6 +497,6 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
 <script src="analytics.js?v=2"></script>
 <script src="trees.js?v=13"></script>
 <script src="gloss.js?v=4"></script>
-<script type="module" src="marking-tab.js?v=1"></script>
+<script type="module" src="marking-tab.js?v=2"></script>
 </body>
 </html>
