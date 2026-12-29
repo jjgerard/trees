@@ -4,18 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About · Tree studio</title>
-<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="icon" href="icon-32.png?v=2" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
-<meta name="theme-color" content="#4b2340">
+<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
+<link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=4">
+<meta name="theme-color" content="#061e42">
 <style>
-  :root { --ink: #2b2433; --muted: #6b6475; --panel: #f6f4ef; --line: #d8d3c7; --accent: #4b2340; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--panel); }
-  header { background: var(--accent); color: #fff; padding: 10px 18px; display: flex; align-items: center; gap: 14px; }
-  header .brand { font-weight: 700; }
+  :root { --ink: #0e1725; --muted: #3d4b62; --panel: #f5f7fb; --line: #dde4ef; --accent: #0b5692; --band: #061e42; }
+    * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 Arial, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); background: var(--panel); }
+  header { background: linear-gradient(162deg, #072a56 0%, #061e42 52%, #04162f 100%); color: #fff; padding: 10px 18px; display: flex; align-items: center; gap: 14px; }
+  header .brand { font-weight: 800; display: inline-flex; align-items: center; gap: 9px; }
+  h1, h2 { letter-spacing: -.025em; }
   header .spacer { flex: 1; }
-  header a.open { background: #fff; color: var(--accent); font-weight: 600; font-size: 14px; text-decoration: none; padding: 6px 14px; border-radius: 8px; }
+  header a.open { background: #fff; color: var(--band); font-weight: 600; font-size: 14px; text-decoration: none; padding: 6px 14px; border-radius: 8px; }
   main { max-width: 680px; margin: 0 auto; padding: 22px 18px 60px; }
   h1 { font-size: 28px; margin: 8px 0 4px; }
   .lede { color: var(--muted); margin: 0 0 18px; font-size: 18px; }
@@ -24,7 +25,7 @@
   ul { padding-left: 22px; }
   li { margin: 4px 0; }
   a { color: var(--accent); }
-  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; background: #efece4; padding: 0 4px; border-radius: 3px; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; background: #e9edf6; padding: 0 4px; border-radius: 3px; }
   .note { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
   footer { color: var(--muted); font-size: 14px; margin-top: 34px; }
 </style>
@@ -48,6 +49,7 @@
     <li><b>Paste</b> brackets (<code>[S [NP [N Pat]] [VP [V sleeps]]]</code>), qtree, forest or TikZ-style LaTeX, and copy the tree back out in any of them.</li>
     <li><b>Photograph</b> a hand-drawn tree, including movement arrows, and get an editable tree back.</li>
     <li><b>Export</b> SVG, PNG (150–600 dpi), PDF, TikZ, or a <code>.json</code> file that reopens the tree later.</li>
+    <li><b>Practise.</b> The <b>Marking</b> tab checks trees you build against an assignment’s answers and shows where to look. Assignments travel as links or files; your progress stays in your browser.</li>
     <li><b>Glosses.</b> The second tab sets out interlinear glossed examples with every word over its gloss, and writes them as gb4e, linguex, expex or plain LaTeX. It can also read them from a photo.</li>
   </ul>
 

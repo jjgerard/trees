@@ -1,12 +1,19 @@
 // Marking engine for syntax trees: pure functions, no DOM, so it can run in the browser, in a Worker and under `node --test`.
-// Skill 1 only so far: "heads and projection" (X0, X' and XP levels; every phrase has a head).
+// Skills 1-10 of PLAN.md (movement is not marked yet). Feedback marks the student's own nodes and gives vague hints
+// about what is missing; it never states the key's answer.
 // Trees are { id, label, children, word?, tri? }, as produced by parseBracket().
 
 export const SKILLS = {
-  'heads-projection': {
-    name: 'Heads and projection',
-    blurb: "Every phrase XP has an X' and an X⁰ of the same category; heads sit over words.",
-  },
+  'heads-projection': { name: 'Heads and projection', blurb: "Every phrase XP has an X' and an X⁰ of the same category; heads sit over words." },
+  'category': { name: 'Category labels', blurb: 'Nouns, verbs, adjectives, prepositions, adverbs and their phrases.' },
+  'complements': { name: 'Complements', blurb: "A complement is a phrase that is sister to a head, under X'." },
+  'adjuncts': { name: 'Adjuncts', blurb: "An adjunct joins an X' or XP and leaves a node of the same kind above." },
+  'specifiers': { name: 'Specifiers', blurb: "A specifier is the sister of X', under XP." },
+  'pp-attachment': { name: 'PP attachment', blurb: 'Does the PP go with the noun or with the verb?' },
+  'inflection': { name: 'Inflection', blurb: "I (or T) and the IP (TP) structure." },
+  'clauses': { name: 'Clauses', blurb: 'CP, complementizers and embedded clauses.' },
+  'determiners': { name: 'Determiners', blurb: 'Where the determiner goes (DP or NP).' },
+  'binary': { name: 'Binary branching', blurb: 'No node has more than two daughters.' },
 };
 
 // ---------------------------------------------------------------- reading a tree
@@ -66,7 +73,7 @@ export function parseBracket(src) {
 
 // Known categories. A label is a category, optionally with a bar (V'), a 0 (V^0) or P (VP).
 const CATS = new Set(['Adv', 'Infl', 'Comp', 'Det', 'Aux', 'Mod', 'Neg', 'Num', 'Deg', 'Conj',
-  'N', 'V', 'A', 'P', 'T', 'C', 'D', 'I', 'X', 'Y', 'Z', 'K', 'M', 'Q']);
+  'N', 'V', 'v', 'A', 'P', 'T', 'C', 'D', 'I', 'X', 'Y', 'Z', 'K', 'M', 'Q']);
 const ALIAS = { Infl: 'I', Comp: 'C', Det: 'D' };
 
 // -> { cat, level } with level 0 (head), 1 (X') or 2 (XP); level is null if it is not an X-bar label.
@@ -77,7 +84,7 @@ export function parseLabel(label) {
   let level = null;
   let m;
   if ((m = s.match(/^(.*?)(?:\^\{?0\}?|\\zero|⁰)$/))) { s = m[1]; level = 0; }
-  else if ((m = s.match(/^(.*?)(?:['′’]|-bar|_bar|\\bar|\^\{?\\prime\}?|\^\{?'\}?)$/i))) { s = m[1]; level = 1; }
+  else if ((m = s.match(/^(.*?)(?:['′’‘´`]|-bar|_bar|\\bar|\^\{?\\prime\}?|\^\{?'\}?)$/i))) { s = m[1]; level = 1; }
   else if ((m = s.match(/^(.*?)(?:\^\{?(?:max|2)\}?)$/))) { s = m[1]; level = 2; }
   const cat = c => ALIAS[c] || c;
   if (level === null) {
@@ -134,10 +141,14 @@ const parentSpan = list => (list[0].parent ? spanKey(list[0].parent) : 'root');
 // ---------------------------------------------------------------- marking
 
 const REASON = {
-  'bad-label': n => `“${n.label}” isn't an X-bar label. Use a head (V), an intermediate level (V′) or a phrase (VP).`,
+  'bad-label': n => {
+    const meant = [n.label.toUpperCase(), n.label.charAt(0).toUpperCase() + n.label.slice(1)].find(l => l !== n.label && parseLabel(l).level !== null);
+    return meant ? `“${n.label}” isn't recognised. Capital letters matter: did you mean ${meant}?`
+      : `“${n.label}” isn't an X-bar label. Use a head (V), an intermediate level (V′) or a phrase (VP).`;
+  },
   'no-head': n => n.level === 2
-    ? `A ${n.label} needs a head: it must contain a ${n.cat}′ or ${n.cat} (or another ${n.label}) of the same category.`
-    : `A ${n.label} needs a ${n.cat}′ or ${n.cat} of the same category inside it.`,
+    ? `${n.label} needs a head: it must contain a ${n.cat}′ or ${n.cat} (or another ${n.label}) of the same category.`
+    : `${n.label} needs a ${n.cat}′ or ${n.cat} of the same category inside it.`,
   'head-dominates-phrase': n => `${n.label} is a head, so it sits directly over a word, not over other phrases.`,
   'level-mismatch': () => 'This node is at the wrong level: check whether it should be a head (X), an intermediate level (X′) or a phrase (XP).',
   'missing-level': () => 'A level is missing around here. Check which of XP, X′ and X are needed between the phrase and its head.',
@@ -179,41 +190,156 @@ function compareChain(sc, kc, flag) {
   flag(sc[Math.max(i, 0)], 'level-mismatch');
 }
 
+// T and I are two names for the same head, so TP is accepted where the key has IP, and the other way round.
+const sameCat = c => (c === 'T' ? 'I' : c);
+const daughters = n => n.children.filter(c => !c.word);
+const covers = (outer, inner) => outer[0] <= inner[0] && inner[1] <= outer[1];
+
+// Which skills each key node tests, read off the shape of the key.
+// -> [{ skill, node, ok(student) }], where ok says whether the student's tree has what that key node asks for, or null if
+// there is nothing there to judge (labels and branching cannot be judged on a group the student has not made).
+function requirements(key) {
+  const reqs = [];
+  const at = (s, span) => s.byspan.get(span[0] + '-' + span[1]) || [];
+  const hasNode = n => s => at(s, n.span).some(x => x.level === n.level && sameCat(x.cat) === sameCat(n.cat));
+  // a mother-daughter link with the same spans and levels, whatever the labels' categories (those are their own skill)
+  const hasEdge = (s, mum, kid) => at(s, kid.span).some(x => x.level === kid.level && x.parent &&
+    x.parent.level === mum.level && spanKey(x.parent) === spanKey(mum));
+
+  for (const n of key.nodes) {
+    if (n.insideTri || n.level === null || n.span[0] === n.span[1]) continue;
+    const add = (skill, ok, node = n) => reqs.push({ skill, node, ok });
+    add('category', s => (at(s, n.span).length ? at(s, n.span).some(x => sameCat(x.cat) === sameCat(n.cat)) : null));
+    if (n.level === 0) add('heads-projection', s => at(s, n.span).some(x => x.level === 0));
+    if (sameCat(n.cat) === 'I') add('inflection', hasNode(n));
+    if (n.cat === 'C') add('clauses', hasNode(n));
+
+    const kids = daughters(n).filter(c => c.level !== null && c.span[0] !== c.span[1]);
+    if (n.cat === 'D' || kids.some(c => c.cat === 'D')) add('determiners', hasNode(n));
+    if (daughters(n).length === 2 && !n.tri) add('binary', s => (at(s, n.span).length ? at(s, n.span).every(x => daughters(x).length <= 2) : null));
+
+    // the daughter that carries the mother's category on up (the head side)
+    const host = n.level > 0 && (kids.find(c => c.cat === n.cat && c.level === n.level)      // adjunction
+      || kids.find(c => c.cat === n.cat && c.level < n.level));
+    if (!host) continue;
+    const adjunction = host.level === n.level;
+    for (const d of kids) {
+      if (d === host) continue;
+      const skill = adjunction ? 'adjuncts'
+        : n.level === 2 ? 'specifiers'
+        : host.level === 0 && d.level === 2 ? 'complements' : null;
+      if (skill) add(skill, s => hasEdge(s, n, d) && hasEdge(s, n, host), d);
+      if (d.cat === 'P' && d.level === 2 && (n.cat === 'N' || n.cat === 'V')) {
+        add('pp-attachment', s => at(s, d.span).some(x => x.cat === 'P' && x.parent && spanKey(x.parent) === spanKey(n) &&
+          sameCat(x.parent.cat) === n.cat), d);
+      }
+    }
+  }
+  return reqs;
+}
+
+const GROUP_MESSAGE = 'These words don’t belong together as one group here. Check what attaches to what.';
+const BINARY_MESSAGE = 'A node has at most two daughters. Which of these go together first?';
+const CATEGORY_MESSAGE = n => `Check the category of ${n.label}: what kind of word heads this group?`;
+
 function markAgainst(student, key) {
-  const marks = new Map();                                  // student node id -> [reason codes]
-  const flag = (n, code) => { const a = marks.get(n.id) || []; if (!a.includes(code)) a.push(code); marks.set(n.id, a); };
+  const marks = new Map();                                  // student node id -> [{ code, skill, message }]
+  const flagAs = (n, code, skill, message) => {
+    const a = marks.get(n.id) || [];
+    if (!a.some(r => r.code === code)) a.push({ code, skill, message });
+    marks.set(n.id, a);
+  };
+  const flag = (n, code) => flagAs(n, code, 'heads-projection', REASON[code](n));
   for (const n of student.nodes) markWellFormed(n, flag);
   const sc = chains(student.nodes), kc = chains(key.nodes);
   for (const [k, list] of sc) if (kc.has(k)) compareChain(list, kc.get(k), flag);
-  return marks;
+
+  // spans under a triangle in either tree are not analysed, so nothing there is held against the student
+  const keyTris = key.nodes.filter(n => n.tri).map(n => n.span);
+  for (const [k, list] of sc) {
+    const top = list[0];
+    if (kc.has(k)) {
+      const cats = new Set(kc.get(k).map(n => sameCat(n.cat)));
+      for (const n of list) if (n.level !== null && !cats.has(sameCat(n.cat))) flagAs(n, 'wrong-category', 'category', CATEGORY_MESSAGE(n));
+    } else if (!keyTris.some(t => covers(t, top.span))) {
+      flagAs(top, 'bad-group', null, GROUP_MESSAGE);
+    }
+  }
+  for (const n of student.nodes) {
+    if (n.insideTri || n.tri || n.children.length <= 2) continue;
+    const same = key.nodes.find(k => spanKey(k) === spanKey(n) && k.level === n.level);
+    if (!same || same.children.length <= 2) flagAs(n, 'not-binary', 'binary', BINARY_MESSAGE);
+  }
+
+  // what the key asks for, skill by skill
+  const byspan = new Map();
+  for (const n of student.nodes) {
+    if (n.insideTri) continue;
+    const k = spanKey(n);
+    if (!byspan.has(k)) byspan.set(k, []);
+    byspan.get(k).push(n);
+  }
+  const hidden = student.nodes.filter(n => n.tri).map(n => n.span);
+  const view = { byspan };
+  const tested = new Set(), unjudged = new Set(), missed = new Map();   // missed: skill -> [spans where the key wants something else]
+  for (const r of requirements(key)) {
+    const span = r.node.span;
+    // below a student's triangle: not assessed (the triangle's own node still is)
+    if (hidden.some(t => covers(t, span) && (t[1] - t[0] > span[1] - span[0] || r.node.level < 2))) continue;
+    tested.add(r.skill);
+    const ok = r.ok(view);
+    if (ok === null) unjudged.add(r.skill);
+    if (ok !== false) continue;
+    if (!missed.has(r.skill)) missed.set(r.skill, []);
+    missed.get(r.skill).push(span);
+  }
+  for (const list of marks.values()) for (const r of list) if (r.skill) tested.add(r.skill);
+  // part of a skill that could not be judged, with nothing else against it: neither passed nor failed
+  for (const skill of unjudged) if (!missed.has(skill) && ![...marks.values()].some(a => a.some(r => r.skill === skill))) tested.delete(skill);
+  return { marks, tested, missed };
 }
 
 const norm = w => String(w).toLowerCase();
 const asTree = t => (typeof t === 'string' ? parseBracket(t) : t);
 
+// A hint names the smallest stretch of the sentence where something is off, and the skill, never the answer.
+function hintsFor(missed, words) {
+  return [...missed].map(([skill, spans]) => {
+    const span = spans.reduce((a, b) => (b[1] - b[0] < a[1] - a[0] ? b : a));
+    const text = words.slice(span[0], span[1]).join(' ');
+    return { skill, span, message: `${SKILLS[skill].name}: something is missing or misplaced around “${text}”.` };
+  });
+}
+
 // mark(student, keys): student is a bracketing or a tree; keys is one key or an array of acceptable keys.
-// Returns { wordsMatch, keyIndex, nodes: [{ id, label, span, status, reasons: [{ code, message }] }],
-//           skills: { 'heads-projection': { pass, wrongNodeIds } } }
+// Returns { wordsMatch, complete, keyIndex,
+//           nodes: [{ id, ref, label, span, status, reasons: [{ code, skill, message }] }],
+//           hints: [{ skill, span, message }],
+//           skills: { id: { tested, pass, wrongNodeIds } } }      (every id in SKILLS; pass is false if not tested)
 export function mark(student, keys) {
   const s = annotate(asTree(student));
   const ks = (Array.isArray(keys) ? keys : [keys]).map(k => annotate(asTree(k)));
   const same = k => k.words.length === s.words.length && k.words.every((w, i) => norm(w) === norm(s.words[i]));
   const candidates = ks.map((k, i) => ({ k, i })).filter(({ k }) => same(k));
-  if (!candidates.length) {
-    return { wordsMatch: false, keyIndex: -1, nodes: [], skills: { 'heads-projection': { pass: false, wrongNodeIds: [] } } };
-  }
+  const blank = () => Object.fromEntries(Object.keys(SKILLS).map(id => [id, { tested: false, pass: false, wrongNodeIds: [] }]));
+  if (!candidates.length) return { wordsMatch: false, complete: false, keyIndex: -1, nodes: [], hints: [], skills: blank() };
+
   let best = null;
   for (const { k, i } of candidates) {
-    const marks = markAgainst(s, k);
-    if (!best || marks.size < best.marks.size) best = { marks, i };
+    const r = markAgainst(s, k);
+    const cost = r.marks.size + [...r.missed.values()].reduce((sum, a) => sum + a.length, 0);
+    if (!best || cost < best.cost) best = { ...r, cost, i };
   }
   const nodes = s.nodes.map(n => {
-    const codes = best.marks.get(n.id) || [];
-    return {
-      id: n.id, ref: n.ref, label: n.label, span: n.span, status: codes.length ? 'wrong' : 'ok',
-      reasons: codes.map(code => ({ code, message: REASON[code](n) })),
-    };
+    const reasons = best.marks.get(n.id) || [];
+    return { id: n.id, ref: n.ref, label: n.label, span: n.span, status: reasons.length ? 'wrong' : 'ok', reasons };
   });
-  const wrongNodeIds = nodes.filter(n => n.status === 'wrong').map(n => n.id);
-  return { wordsMatch: true, keyIndex: best.i, nodes, skills: { 'heads-projection': { pass: !wrongNodeIds.length, wrongNodeIds } } };
+  const skills = blank();
+  for (const [id, r] of Object.entries(skills)) {
+    r.wrongNodeIds = nodes.filter(n => n.reasons.some(x => x.skill === id)).map(n => n.id);
+    r.tested = best.tested.has(id);
+    r.pass = r.tested && !r.wrongNodeIds.length && !best.missed.has(id);
+  }
+  const complete = nodes.every(n => n.status === 'ok') && !best.missed.size;
+  return { wordsMatch: true, complete, keyIndex: best.i, nodes, hints: hintsFor(best.missed, s.words), skills };
 }

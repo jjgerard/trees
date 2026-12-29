@@ -132,8 +132,9 @@ test('wrong attachment with a level error still fails, and flags the level error
   const s = PP_N.replace("[P in] [NP [N' [N parks]]]", "[P in] [N' [N parks]]");   // PP on the noun, and no NP over parks
   const r = mark(s, PP_V);
   assert.equal(r.skills[SKILL].pass, false);
-  assert.deepEqual(r.nodes.filter(n => n.status === 'wrong').map(n => n.label), ["N'"]);
-  assert.deepEqual(codes(s, PP_V), ['missing-level']);
+  const bad = r.nodes.filter(n => n.reasons.some(x => x.skill === SKILL));
+  assert.deepEqual(bad.map(n => n.label), ["N'"]);
+  assert.deepEqual(bad[0].reasons.map(x => x.code), ['missing-level']);
 });
 
 test('triangles: a collapsed phrase is accepted where the key spells it out', () => {

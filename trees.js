@@ -52,7 +52,9 @@ const DEFAULT_OPTS = () => ({
 let doc = null;               // { nextId, root, arrows:[{id,from,to,depth,label,dash,color}], opts }
 let fmt = 'bracket';          // how the text box writes the tree
 let sel = null;               // { kind:'node'|'arrow', id }
-let marks = null;             // marking demo: Map of node id (string) -> 'ok' | 'wrong', painted behind the labels; cleared by any edit
+let marks = null;             // marking: Map of node id (string) -> 'ok' | 'wrong', painted behind the labels; cleared by any edit
+let space = null, parked = null;   // set while the Marking tab borrows the editor; parked holds the Trees tab's own page
+let pendingAnswer = null;          // an answer to lay out on the Trees page once the editor is handed back
 let view = { x: 0, y: 0, k: 2 };
 let L = null, bounds = null;  // layout of the current doc and the bounds of what is drawn
 let ui = { mode: 'build', text: false, cat: 'X', zero: true };   // saved with the page, but not part of the tree
@@ -241,7 +243,8 @@ function posToLineCol(src, pos) {
 // keep what the user did by hand (positions, styles, arrows) when the text is edited: match nodes by position in the tree
 function adopt(nw, old) {
   nw.id = old.id;
-  if (nw.word === undefined && old.word) nw.word = true;
+  // only the same bare leaf stays a word: a bracket that now sits where a word was is not one
+  if (nw.word === undefined && old.word && !nw.children.length && !old.children.length && nw.label === old.label) nw.word = true;
   for (const k of ['dx', 'dy', 'bold', 'italic', 'color', 'size', 'cross', 'placed']) if (old[k] !== undefined) nw[k] = old[k];
   const m = Math.min(nw.children.length, old.children.length);
   for (let i = 0; i < m; i++) adopt(nw.children[i], old.children[i]);
@@ -734,6 +737,10 @@ function edit(fn, key) {
   changed();
 }
 function changed(opts) {
+  if (space) {                                        // an edit the borrowing tab does not allow is taken straight back
+    if (space.allows(doc.roots.map(plainTree))) space.good = snapshot();
+    else { doc = JSON.parse(space.good); sel = null; toast('The words stay as given'); }
+  }
   marks = null;
   pruneArrows();
   render();
@@ -883,8 +890,8 @@ if (PHOTO_ENDPOINT) {
   document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
   for (const id of ['photo-file', 'photo-cam']) $(id).addEventListener('change', e => { readPhoto(e.target.files[0]); e.target.value = ''; });
   stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
-  stage.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); readPhoto(f); } });
-  document.addEventListener('paste', e => { if (document.body.classList.contains('gloss-tab')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); readPhoto(f); } });
+  stage.addEventListener('drop', e => { if (space) return e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); readPhoto(f); } });
+  document.addEventListener('paste', e => { if (space || document.body.classList.contains('gloss-tab')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); readPhoto(f); } });
 }
 
 // ------------------------------------------------------------------ inline retyping
@@ -1204,7 +1211,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.altKey) return;
-  if (k === 'Tab') { e.preventDefault(); if (e.shiftKey) opWrap(id); else opAddChild(id); }          // Tab: daughter, Shift+Tab: mother
+  if (k === 'Tab' && !space) { e.preventDefault();     // on the Marking tab, Tab just moves about the page as usual
+    if (e.shiftKey) opWrap(id); else opAddChild(id); }          // Tab: daughter, Shift+Tab: mother
   else if (k === 'F1') { e.preventDefault(); opAddChild(id); }                                      // as in TreeForm: F1 down,
   else if (k === 'F2') { e.preventDefault(); opWrap(id); }                                          // F2 up
   else if (k === 'Enter') { e.preventDefault(); opAddSister(id, !e.shiftKey); }                      // Enter: sister to the right, Shift+Enter: to the left
@@ -1354,11 +1362,12 @@ function loadSource(text, arrows, align) {
 $('examples').addEventListener('change', e => {
   const ex = EXAMPLES[e.target.value];
   e.target.value = '';
-  if (ex) { loadSource(ex.src, ex.arrows, !!ex.align); fmt = /^\\Tree/.test(ex.src) ? 'qtree' : fmt; refreshUI(); syncSource(); }
+  if (ex) { setAnswering(false); loadSource(ex.src, ex.arrows, !!ex.align); fmt = /^\\Tree/.test(ex.src) ? 'qtree' : fmt; refreshUI(); syncSource(); }
 });
 $('btn-newtree').addEventListener('click', () => {
   if (doc.roots.length && !confirm('Clear the page and start again? (Undo brings it back.)')) return;
   edit(() => { doc.roots = []; doc.arrows = []; sel = null; });
+  setAnswering(false);
   fit();
 });
 
@@ -1424,7 +1433,7 @@ function finishBuildDrop(e) {
 }
 
 // ------------------------------------------------------------------ the parts shelf
-const CATS = ['X', 'C', 'T', 'v', 'V', 'D', 'N', 'P', 'A', 'Adv'];
+const CATS = ['X', 'C', 'T', 'I', 'v', 'V', 'D', 'N', 'P', 'A', 'Adv'];
 const catOf = () => (ui.cat || 'X').trim() || 'X';
 function makeTile(kind) {
   const cat = catOf();
@@ -1471,12 +1480,33 @@ function placeTile(kind, wx, wy) {
   if (made && (kind === 'word' || kind === 'label')) setTimeout(() => openEditor(made.id, false), 30);
 }
 function applySnapNew(n, c) { doc.roots.push(n); applySnap(n, c); }
-function clickTile(kind) {              // a click, not a drag: hang it under the selected node, else drop it in the middle of the view
+function wrapWith(kind, f) {            // put a new piece directly above the node found by findNode
+  let made;
+  edit(() => {
+    made = makeTile(kind);
+    made.children = [f.n];
+    if (f.parent) f.parent.children[f.idx] = made;
+    else {                                          // a top node: the new one takes its place on the page, one level up
+      doc.roots[f.idx] = made;
+      made.dx = f.n.dx || 0; made.dy = (f.n.dy || 0) - doc.opts.vgap; made.placed = true;
+      delete f.n.dx; delete f.n.dy;
+    }
+    sel = { kind: 'node', id: made.id };
+  });
+  if (kind === 'label') setTimeout(() => openEditor(made.id, false), 30);
+}
+// A click, not a drag. On a word the piece goes above it. When building up from given words (marking, or an answer for
+// an assignment) it also goes above a selected top piece. Otherwise it hangs under the selected node.
+function clickTile(kind) {
   const id = selNodeId(), f = id !== null ? findNode(id) : null;
-  if (f && !f.n.tri) {
+  const up = !!space || !!ui.answering;
+  if (f && !['word', 'trace', 'empty'].includes(kind) && (f.n.word || (up && !f.parent))) wrapWith(kind, f);
+  else if (f && !f.n.tri) {
     let made;
     edit(() => { made = makeTile(kind); f.n.children.push(made); sel = { kind: 'node', id: made.id }; });
     if (kind === 'word' || kind === 'label') setTimeout(() => openEditor(made.id, false), 30);
+  } else if (space) {
+    toast('Click a word or a piece first, or drag this into place');
   } else {
     const r = stage.getBoundingClientRect();
     const w = toWorld(r.left + r.width / 2, r.top + r.height / 2);
@@ -1540,8 +1570,15 @@ function applyUI() {
   $('left').hidden = !ui.text;
   $('btn-text').classList.toggle('on', ui.text);
   $('btn-text').setAttribute('aria-pressed', ui.text ? 'true' : 'false');
+  showAnswering();
   refreshShelf();
 }
+// ui.answering: a teacher is building an answer on the Trees tab. It is the label of the button that hands it over.
+function showAnswering() {
+  $('btn-to-assign').hidden = !ui.answering;
+  if (ui.answering) $('btn-to-assign').textContent = ui.answering;
+}
+function setAnswering(label) { ui.answering = label || false; showAnswering(); saveNow(); }
 $('seg-mode').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) { ui.mode = b.dataset.mode; applyUI(); save(); } });
 $('btn-text').addEventListener('click', () => {
   const before = stage.clientWidth;
@@ -1640,9 +1677,12 @@ for (const d of document.querySelectorAll('dialog')) {
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null;
+// (always the Trees page: while the editor is borrowed that is the parked one)
+const saveNow = () => { try { localStorage.setItem(STORE, JSON.stringify({ doc: parked ? parked.doc : doc, fmt, ui })); } catch (e) { /* full or blocked */ } };
 function save() {
+  if (space) { space.onSave(doc); return; }           // the borrowed page is stored by its tab, never over the Trees page
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify({ doc, fmt, ui })); } catch (e) { /* full or blocked */ } }, 200);
+  saveTimer = setTimeout(saveNow, 200);
 }
 let toastTimer = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200); }
@@ -1664,7 +1704,7 @@ function start() {
   pendingFit = !stage.clientWidth;                      // opened on the Glosses tab: the drawing is hidden, so fit it when it is first shown
 }
 start();
-// ------------------------------------------------------------------ hooks for the marking demo (marking-demo.js)
+// ------------------------------------------------------------------ hooks for the Marking tab (marking-tab.js)
 const plainTree = n => {                          // the editor's tree as plain { label, children, word, tri, ref } for marking.js
   const kids = [];
   for (const c of n.children) {
@@ -1676,19 +1716,82 @@ const plainTree = n => {                          // the editor's tree as plain 
   if (n.tri) o.tri = true;
   return o;
 };
-const markingHooks = {
+function wordPieces(words, target) {      // the words of a sentence as loose pieces in a row
+  let x = 0;
+  return words.map(w => {
+    const half = Math.max(20, w.length * 3.5 + 6);
+    x += half * 2;
+    return { id: target.nextId++, label: w, children: [], word: true, dx: x - half, dy: 120, placed: true };
+  });
+}
+function redraw() { sel = null; marks = null; lastKey = null; render(); refreshUI(); syncSource(); }
+const editorHooks = {
   trees: () => doc.roots.map(plainTree),
   setMarks: m => { marks = m; render(); },
-  loadBracket: src => loadSource(src),
-  startWords: words => {                          // the sentence's words as loose pieces, ready to be built on
-    edit(() => {
-      doc.roots = words.map((w, i) => Object.assign(newNode(w, { word: true }), { dx: i * 46, dy: 120, placed: true }));
-      doc.arrows = []; sel = null;
-    });
-    fit();
+  // Any notation the text box takes (brackets, qtree, forest) -> plain trees, without drawing them.
+  parse(src) {
+    try { return { trees: parseTree(src).map(plainTree) }; } catch (e) { if (!(e instanceof ParseError)) throw e; return { error: e.message }; }
+  },
+  studio: () => {
+    const d = parked ? parked.doc : doc;
+    return { trees: d.roots.map(plainTree), arrows: d.arrows.length, badText: parked ? !!parked.bad : srcEl.classList.contains('bad') };
+  },
+  // Lay out a typed sentence on the Trees tab's page, for a teacher to build the answer over (call while borrowed).
+  startAnswer(words) {
+    if (!parked) return false;
+    if (parked.doc.roots.length && !confirm('Replace the drawing on the Trees tab with these words? (Undo there brings it back.)')) return false;
+    parked.undoStack.push(JSON.stringify(parked.doc));
+    parked.redoStack = [];
+    parked.doc.roots = wordPieces(words, parked.doc);
+    parked.doc.arrows = [];
+    parked.bad = null;
+    setAnswering('✓ Add to assignment');
+    return true;
+  },
+  // Put a listed answer back on the Trees page to be changed (call while borrowed).
+  editAnswer(src) {
+    if (!parked) return false;
+    if (parked.doc.roots.length && !confirm('Replace the drawing on the Trees tab with this answer? (Undo there brings it back.)')) return false;
+    parked.bad = null;
+    pendingAnswer = src;
+    setAnswering('✓ Save this sentence');
+    return true;
+  },
+  answering: () => !!ui.answering,
+  endAnswer: () => setAnswering(false),
+  // Show another page: `saved` if there is one, else the words as loose pieces ready to be built on.
+  open({ saved, words, allows, onSave }) {
+    closeEditor(false); cancelArmed();
+    if (!space) {
+      clearTimeout(saveTimer); saveNow();
+      const bad = srcEl.classList.contains('bad') ? { text: srcEl.value, message: errEl.textContent } : null;   // a paste that failed
+      parked = { doc, undoStack, redoStack, view: Object.assign({}, view), bad };
+    }
+    space = null;
+    if (saved) doc = normDoc(JSON.parse(JSON.stringify(saved)));
+    else {
+      doc = { nextId: 1, roots: [], arrows: [], opts: DEFAULT_OPTS() };
+      doc.roots = wordPieces(words, doc);
+    }
+    undoStack = []; redoStack = [];
+    space = { allows, onSave, good: snapshot() };
+    redraw(); fit();
+  },
+  close() {
+    if (!space) return;
+    closeEditor(false); cancelArmed();
+    space = null;
+    const bad = parked.bad;
+    ({ doc, undoStack, redoStack, view } = parked);
+    parked = null;
+    redraw(); applyView();
+    if (bad) { srcEl.value = bad.text; srcEl.classList.add('bad'); errEl.className = ''; errEl.textContent = bad.message; }
+    if (pendingAnswer) { loadSource(pendingAnswer); pendingAnswer = null; }
+    saveNow();
+    if (stage.clientWidth) fit(); else pendingFit = true;
   },
 };
-window.TreeStudio = { marking: markingHooks, PHOTO_ENDPOINT, photoToJpeg, toast, download, onShow: () => { if (pendingFit && stage.clientWidth) { pendingFit = false; fit(); } render(); applyView(); } };     // used by gloss.js
+window.TreeStudio = { editor: editorHooks, PHOTO_ENDPOINT, photoToJpeg, toast, download, onShow: () => { if (pendingFit && stage.clientWidth) { pendingFit = false; fit(); } render(); applyView(); } };     // used by gloss.js and marking-tab.js
 // a font that finishes loading after the first paint changes the widths: draw again once the browser is ready
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { render(); });
 

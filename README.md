@@ -39,6 +39,29 @@ The **Glosses** tab sets out interlinear glossed examples: each word of the exam
 - **📷 Photo** reads glossed examples from a photo or a page of a book. Check every word: handwriting, special characters and the
   word-by-word pairing can all be misread. It uses the same small proxy as the tree photo reader; redeploy `worker/` to turn it on.
 
+## Marking (the third tab)
+
+Students build the X-bar tree for each sentence of an assignment and press **Check**: wrong nodes turn red, a hint names what
+is missing without giving the answer, and each skill the sentence tests (complements, adjuncts, PP attachment and so on, see
+`PLAN.md`) is shown as passed or not yet. The sentence's words are locked. Movement is not marked yet.
+A skill is **passed** once it is right in 2 different sentences (the teacher can choose 1 to 3) and stays passed; getting it
+right on the first try earns a star.
+
+- **Making an assignment.** On **Marking → Make an assignment**, type a sentence, press **Build its tree**, build it on the
+  Trees tab (click a word, then a part, to put the part above it) and press **Add to assignment**. A tree drawn or pasted
+  any other way can be added too. Add other accepted answers for a sentence the same way, then share a link or a `.json` file.
+  Unfinished trees are refused, and a tree that skips a level (NP straight over N) is offered with the level filled in.
+  **Edit** changes a listed sentence; to change a downloaded assignment, open it and press **Edit the open assignment**.
+  **Import an existing module** takes pasted bracketings, Word, text, LaTeX and assignment files, pictures of drawn trees
+  (read by the photo service) or a plain list of sentences. Sound trees are added; the rest wait to be checked.
+  Sending a changed assignment again keeps what students have already drawn for unchanged sentences.
+- **Results.** **Copy my results** gives a student a short report to send; it comes from their browser, so it is not proof.
+  **Clear my record** readies a shared computer for the next person. Marking does not work from a downloaded copy.
+- **Practice only.** There are no accounts: progress stays in the student's browser, and the answers travel inside the link
+  or file, so it is not suitable for graded work.
+
+The checker is `marking.js` (no dependencies); `npm test` runs its tests.
+
 ## Keyboard
 
 Press **?** (or the **Keys** button) for the full list. The main ones: arrows walk the tree; **Tab** / **F1** add a

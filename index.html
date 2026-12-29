@@ -4,21 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=13">
-<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="icon" href="icon-32.png?v=2" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
-<meta name="theme-color" content="#4b2340">
+<link rel="stylesheet" href="trees.css?v=21">
+<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
+<link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=4">
+<meta name="theme-color" content="#061e42">
 </head>
 <body>
-<script>if (location.hash === '#gloss') document.body.classList.add('gloss-tab');</script>
+<script>if (location.hash === '#gloss') document.body.classList.add('gloss-tab');
+else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document.body.classList.add('mark-tab');</script>
 <div id="app">
 
   <header id="bar">
     <div class="bar-row" id="bar-1">
       <span class="brand">Tree studio</span>
       <span class="seg" id="seg-tab" title="Switch between drawing trees and setting out glossed examples">
-        <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button>
+        <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button><button data-tab="mark" id="tab-mark" hidden>Marking</button>
       </span>
       <button class="tool mini tree-only" id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶<span class="wide"> Undo</span></button>
       <button class="tool mini tree-only" id="btn-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷<span class="wide"> Redo</span></button>
@@ -42,7 +43,7 @@
       </select>
       <button class="tool tree-only" id="btn-photo-top" hidden title="Take or upload a photo of a hand-drawn tree and turn it into a tree here">📷 Photo</button>
       <button class="tool tree-only" id="btn-text" aria-pressed="false" title="Show or hide the text box: paste or copy brackets / LaTeX">{ } LaTeX<span class="wide"> / text</span></button>
-      <button class="tool tree-only" id="btn-mark-demo" hidden title="Try out marking a tree against an answer (demo)">✔ Marking demo</button>
+      <button class="tool strong tree-only" id="btn-to-assign" hidden title="Add this tree to the assignment you are making">✓ Add to assignment</button>
       <select class="tool tree-only" id="examples" title="Load an example tree">
         <option value="">Examples…</option>
       </select>
@@ -137,6 +138,10 @@
         <button id="btn-fit" title="Fit the whole tree on screen">Fit</button>
       </div>
       <div id="hint"></div>
+      <div id="mk-float">
+        <div id="mk-float-say" role="status" hidden></div>
+        <button id="mk-float-check">Check</button><button id="mk-float-next" hidden>Next →</button>
+      </div>
       <svg id="board" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" class="grid-line"/></pattern>
@@ -151,6 +156,57 @@
     </section>
 
     <!-- ===== right: inspector and styles ===== -->
+    <!-- ===== the Marking tab's panel (the drawing beside it is the tree editor) ===== -->
+    <aside id="mk">
+      <div class="head" id="mk-title">Marking</div>
+      <div class="pad">
+        <details>
+          <summary>Assignments</summary>
+          <div class="btns"><button id="mk-open">Open an assignment file…</button><button id="mk-sample">Practice sentences</button></div>
+          <input type="file" id="mk-file" accept=".json,application/json" hidden>
+        </details>
+        <details id="mk-teach">
+          <summary>Make an assignment (teachers)</summary>
+          <p class="muted">For each sentence: type it, build its tree on the Trees tab (click a word, then a part, to put the part above it), and add it.
+            Students get the words, not the tree. This is for practice: the answers travel inside the file or link, so someone determined can read them.</p>
+          <label class="f">Title <input type="text" id="mk-make-title" maxlength="120" placeholder="Week 3: PP attachment"></label>
+          <label class="f">Sentences needed to pass a skill <select id="mk-make-need"><option>1</option><option selected>2</option><option>3</option></select></label>
+          <details id="mk-import">
+            <summary>Import an existing module</summary>
+            <p class="muted">Paste your answer trees (bracketed, or LaTeX qtree / forest, with any text around them), or a list of sentences.
+              Or choose files: Word, text, LaTeX, assignment files, or pictures of drawn trees (screenshots work).</p>
+            <textarea id="mk-paste" rows="4" placeholder="[IP [NP [N' [N Kim]]] [I' [I will] [VP [V' [V sleep]]]]]"></textarea>
+            <div class="btns"><button class="strong" id="mk-paste-go">Import this text</button><button id="mk-files-go">Choose files…</button></div>
+            <input type="file" id="mk-files" multiple accept=".docx,.txt,.tex,.md,.json,.pdf,image/*" hidden>
+            <div id="mk-import-say" role="status" hidden></div>
+            <div class="btns"><button id="mk-fill-all" hidden></button><button id="mk-discard-all" hidden>Discard all waiting</button></div>
+            <ul id="mk-inbox"></ul>
+          </details>
+          <label class="f">A new sentence <input type="text" id="mk-type" maxlength="200" placeholder="Kim will see the dog"></label>
+          <div class="btns"><button class="strong" id="mk-start">Build its tree →</button><button id="mk-add">+ Add the tree on the Trees tab</button></div>
+          <div id="mk-error" role="alert" hidden></div>
+          <ol id="mk-make-list"></ol>
+          <div class="btns"><button id="mk-unremove" hidden>Undo remove</button><button id="mk-load" title="Copy the open assignment (for example, one from a file) into this list">Edit the open assignment</button></div>
+          <p class="muted" id="mk-short" hidden></p>
+          <div class="btns"><button id="mk-download">Download file</button><button id="mk-link">Copy link</button><button id="mk-try">Try it</button></div>
+        </details>
+        <div id="mk-nav"></div>
+        <div id="mk-sentence"></div>
+        <div class="muted">Click a word, then a part, to put the part above it. Drag pieces together to join them. Then press Check.</div>
+        <div class="btns"><button class="strong" id="mk-check">Check</button><button id="mk-restart">Start again</button></div>
+        <div id="mk-result" class="res" role="status" hidden></div>
+        <div class="muted" id="mk-count"></div>
+        <section id="mk-ledger">
+          <h4 id="mk-skills-head">Your skills</h4>
+          <ul id="mk-skills"></ul>
+          <div class="muted" id="mk-skills-note"></div>
+          <label class="f">Your name (for your teacher) <input type="text" id="mk-name" maxlength="60" autocomplete="off"></label>
+          <div class="btns"><button id="mk-copy">Copy my results</button><button id="mk-reset" title="Before someone else uses this computer">Clear my record</button></div>
+          <textarea id="mk-report" rows="8" readonly hidden></textarea>
+        </section>
+      </div>
+    </aside>
+
     <aside id="right">
       <div class="scroll">
 
@@ -394,6 +450,7 @@
     <tr><td><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>new sister on the right / left</td></tr>
     <tr><td><kbd>Delete</kbd> / <kbd>Shift</kbd>+<kbd>Delete</kbd></td><td>delete it and what is under it / delete only it</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>duplicate</td></tr>
+    <tr><td colspan="2">On the <b>Marking</b> tab, <kbd>Tab</kbd> moves around the page as usual: use <kbd>F1</kbd> and <kbd>F2</kbd>.</td></tr>
     <tr><th colspan="2">Change it</th></tr>
     <tr><td><kbd>R</kbd> or double-click</td><td>retype the label</td></tr>
     <tr><td><kbd>T</kbd></td><td>triangle on / off</td></tr>
@@ -423,6 +480,7 @@
   <p><b>View.</b> Drag the background or scroll to pan; Ctrl/⌘ + scroll or pinch to zoom; <b>Fit</b> brings everything back.</p>
   <p><b>Out.</b> <b>Export</b> gives SVG, PNG, or PDF (via print). The text box gives brackets, qtree and forest. Positions you dragged and arrows are in the pictures but can’t be written in qtree or forest, which place everything themselves.</p>
   <p><b>Glossed examples</b> (interlinear text) are on the <b>Glosses</b> tab at the top.</p>
+  <p><b>Practice with marking.</b> On the <b>Marking</b> tab you build the tree for a given sentence and press <b>Check</b>.</p>
   <p>Everything is saved in this browser. <a href="about.html">About this tool, and what happens to photos</a>.</p>
   <form method="dialog" class="end"><button>Got it</button></form>
 </dialog>
@@ -459,8 +517,15 @@
 </dialog>
 
 <script src="analytics.js?v=2"></script>
-<script src="trees.js?v=12"></script>
-<script src="gloss.js?v=3"></script>
-<script type="module" src="marking-demo.js?v=2"></script>
+<script>
+  if (location.protocol === 'file:') {             // browsers will not load the checker from a file on disk
+    const t = document.getElementById('tab-mark');
+    t.hidden = false;
+    t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
+  }
+</script>
+<script src="trees.js?v=16"></script>
+<script src="gloss.js?v=5"></script>
+<script type="module" src="marking-tab.js?v=5"></script>
 </body>
 </html>
