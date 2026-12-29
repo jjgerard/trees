@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mark } from '../marking.js?v=3';
+import { mark } from '../marking.js?v=4';
 import { emptyLedger, record, standing, localStore } from '../ledger.js';
 import { SAMPLE, wordsOf, coverage } from '../assignment.js';
 

@@ -141,7 +141,11 @@ const parentSpan = list => (list[0].parent ? spanKey(list[0].parent) : 'root');
 // ---------------------------------------------------------------- marking
 
 const REASON = {
-  'bad-label': n => `“${n.label}” isn't an X-bar label. Use a head (V), an intermediate level (V′) or a phrase (VP).`,
+  'bad-label': n => {
+    const meant = [n.label.toUpperCase(), n.label.charAt(0).toUpperCase() + n.label.slice(1)].find(l => l !== n.label && parseLabel(l).level !== null);
+    return meant ? `“${n.label}” isn't recognised. Capital letters matter: did you mean ${meant}?`
+      : `“${n.label}” isn't an X-bar label. Use a head (V), an intermediate level (V′) or a phrase (VP).`;
+  },
   'no-head': n => n.level === 2
     ? `${n.label} needs a head: it must contain a ${n.cat}′ or ${n.cat} (or another ${n.label}) of the same category.`
     : `${n.label} needs a ${n.cat}′ or ${n.cat} of the same category inside it.`,

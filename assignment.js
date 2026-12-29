@@ -2,7 +2,7 @@
 // An assignment is { format: 'trees-assignment', version: 1, title, need, items: [{ sentence, keys: [bracketing, ...] }] };
 // `need` is how many different sentences a skill has to be right in to be passed.
 // The words a student is given come from the first key; further keys are other accepted answers over the same words.
-import { annotate, mark, parseBracket, parseLabel } from './marking.js?v=3';
+import { annotate, mark, parseBracket, parseLabel } from './marking.js?v=4';
 
 const MAX_ITEMS = 50, MAX_KEYS = 8, MAX_TEXT = 4000;
 

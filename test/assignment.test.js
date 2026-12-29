@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mark, parseBracket } from '../marking.js?v=3';
+import { mark, parseBracket } from '../marking.js?v=4';
 import { SAMPLE, toBracket, keyProblems, readAssignment, packAssignment, unpackAssignment, wordsOf, completeKey, withoutFullStop, plainText } from '../assignment.js';
 
 test('every sample answer is accepted by the checker', () => {

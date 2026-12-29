@@ -1,13 +1,14 @@
 // The Marking tab: a student draws the tree for each sentence of an assignment in the tree editor and checks it;
 // a teacher makes assignments out of trees drawn on the Trees tab. Practice mode: the answers are in the assignment.
 // It loads only if the browser can import modules (not from file://), and shows its tab only then.
-import { mark, SKILLS } from './marking.js?v=3';
+import { mark, SKILLS } from './marking.js?v=4';
 import { SAMPLE, toBracket, keyProblems, wordsOf, coverage, plainText, withoutFullStop, completeKey,
-  readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=3';
-import { record, standing, sentenceKey, report, emptyLedger, localStore } from './ledger.js?v=2';
+  readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=4';
+import { record, standing, sentenceKey, report, emptyLedger, localStore } from './ledger.js?v=3';
 
 const TS = window.TreeStudio;
-const store = localStore({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) });
+const LEDGER = 'trees-studio-ledger-v1';
+const store = localStore({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) }, LEDGER);
 let ledger = null;                       // the student's skill record; loaded before the tab is offered
 const STORE = 'trees-studio-mark-v1';
 const $ = id => document.getElementById(id);
@@ -19,8 +20,11 @@ const el = (tag, attrs, parent, text) => {
   return e;
 };
 
-// S = { current: assignment, progress: { [id]: { at, items: [{ draft, done }] } }, making: { title, need, items } }
-let S = { current: SAMPLE, progress: {}, making: { title: '', need: 2, items: [] } };
+// S = { current: assignment, at: { [assignment id]: sentence number }, work: { [sentence]: { draft, done } },
+//       making: { title, need, items, editing, removed }, name }
+// Work is filed by sentence, not by assignment, so a changed assignment sent again keeps what the student has done.
+// `done` is the answers the sentence was right against: if the teacher changes them, it needs checking again.
+let S = { current: SAMPLE, at: {}, work: {}, making: { title: '', need: 2, items: [] } };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE));
   if (saved) S = Object.assign(S, saved);
@@ -29,14 +33,21 @@ try {
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
 
 const idOf = a => { let h = 0; for (const c of JSON.stringify(a)) h = (h * 31 + c.charCodeAt(0)) | 0; return String(h); };
-const progress = () => (S.progress[idOf(S.current)] ||= { at: 0, items: S.current.items.map(() => ({ draft: null, done: false })) });
+const at = () => Math.min(S.at[idOf(S.current)] || 0, S.current.items.length - 1);
+const workKey = item => wordsOf(item.keys[0]).join(' ');          // as typed: the editor holds the words to this exactly
+const work = item => (S.work[workKey(item)] ||= { draft: null, done: null });
+const isDone = item => S.work[workKey(item)]?.done === JSON.stringify(item.keys);
+const doneCount = () => S.current.items.filter(isDone).length;
 const onTab = () => document.body.classList.contains('mark-tab');
 
 // ---------------------------------------------------------------- the editor
 let shown = null;                        // the sentence now in the editor, so results do not outlive it
 
+let inEditor = 'null';                   // the draft the editor holds, to notice when another tab has a newer one
+
 function openItem() {
-  const p = progress(), item = S.current.items[p.at], st = p.items[p.at];
+  const item = S.current.items[at()], st = work(item);
+  inEditor = JSON.stringify(st.draft);
   const words = wordsOf(item.keys[0]);
   const want = JSON.stringify([...words].sort());
   TS.editor.open({
@@ -49,7 +60,7 @@ function openItem() {
       trees.forEach(walk);
       return ok && JSON.stringify(have.sort()) === want;
     },
-    onSave: doc => { st.draft = doc; save(); },
+    onSave: doc => { work(item).draft = doc; inEditor = JSON.stringify(doc); save(); },     // looked up afresh: see sync()
   });
   shown = item;
 }
@@ -76,15 +87,16 @@ function renderSkills() {
 }
 
 function render(result, newly = []) {
-  const p = progress(), a = S.current, item = a.items[p.at], st = p.items[p.at];
+  const a = S.current, here = at(), item = a.items[here];
   $('mk-title').textContent = a.title;
   const nav = $('mk-nav'); nav.textContent = '';
-  p.items.forEach((s, i) => {
-    const b = el('button', { className: (i === p.at ? 'on ' : '') + (s.done ? 'done' : ''), title: a.items[i].sentence }, nav, (i + 1) + (s.done ? ' ✓' : ''));
+  a.items.forEach((it, i) => {
+    const done = isDone(it);
+    const b = el('button', { className: (i === here ? 'on ' : '') + (done ? 'done' : ''), title: it.sentence }, nav, (i + 1) + (done ? ' ✓' : ''));
     b.onclick = () => go(i);
   });
   $('mk-sentence').textContent = item.sentence;
-  const done = p.items.filter(s => s.done).length;
+  const done = doneCount();
   $('mk-count').textContent = done === a.items.length ? `All ${done} sentences done.` : `${done} of ${a.items.length} done.`;
   renderSkills();
   const res = $('mk-result');
@@ -114,8 +126,8 @@ function render(result, newly = []) {
       li.appendChild(document.createTextNode(note.text));
     }
     el('div', { className: 'muted' }, res, 'Fix it and press Check again. Editing clears the red.');
-  } else if (p.at + 1 < a.items.length) {
-    el('button', { className: 'strong' }, el('div', { className: 'btns' }, res), 'Next sentence →').onclick = () => go(p.at + 1);
+  } else if (here + 1 < a.items.length) {
+    el('button', { className: 'strong' }, el('div', { className: 'btns' }, res), 'Next sentence →').onclick = () => go(here + 1);
   }
 }
 
@@ -126,7 +138,7 @@ function floating(result) {
     : result.complete ? '✓ Everything is right'
     : [...result.nodes.flatMap(n => n.reasons), ...result.hints][0]?.message || 'Not yet. See the notes below.';
   say.hidden = !say.textContent;
-  $('mk-float-next').hidden = !(result && result.complete && progress().at + 1 < S.current.items.length);
+  $('mk-float-next').hidden = !(result && result.complete && at() + 1 < S.current.items.length);
 }
 
 function shownSkills() {
@@ -135,10 +147,9 @@ function shownSkills() {
 }
 
 function copyResults() {
-  const p = progress();
   const box = $('mk-report');
   box.value = report(ledger, {
-    name: $('mk-name').value.trim(), title: S.current.title, done: p.items.filter(s => s.done).length, total: p.items.length,
+    name: $('mk-name').value.trim(), title: S.current.title, done: doneCount(), total: S.current.items.length,
     skills: shownSkills(), date: new Date().toLocaleDateString(),
   });
   box.hidden = false;
@@ -149,20 +160,20 @@ function copyResults() {
 function newStudent() {
   if (!confirm('Clear every skill and every tree on the Marking tab, on this computer? Do this when someone else is about to use it. It cannot be undone.')) return;
   ledger = emptyLedger(); store.save(ledger);
-  S.progress = {}; S.name = ''; $('mk-name').value = ''; save();
+  S.work = {}; S.at = {}; S.name = ''; $('mk-name').value = ''; save();
   shown = null; openItem(); render();
 }
 
-function go(i) { progress().at = i; save(); openItem(); render(); }
+function go(i) { S.at[idOf(S.current)] = i; save(); openItem(); render(); }
 
 function check() {
-  const p = progress(), item = S.current.items[p.at], st = p.items[p.at];
+  const item = S.current.items[at()];
   const trees = TS.editor.trees();
   if (trees.length !== 1) return render(trees.length ? `There are ${trees.length} separate pieces on the page. Join everything into one tree first.` : 'There is nothing on the page. Press “Start again”.');
   let r;
   try { r = mark(trees[0], item.keys); } catch (e) { return render('Could not read that tree.'); }
   if (!r.wordsMatch) { TS.editor.setMarks(null); return render(`The words should read “${plainText(wordsOf(item.keys[0]).join(' '))}”, left to right. Check their order.`); }
-  if (r.complete) st.done = true;
+  if (r.complete) work(item).done = JSON.stringify(item.keys);
   save();
   const newly = record(ledger, wordsOf(item.keys[0]), r, S.current.need);
   store.save(ledger);
@@ -205,22 +216,39 @@ function studioKey(accept) {
   el('button', {}, row, 'Use my tree as it is').onclick = () => use(drawn);
 }
 
+const lower = key => wordsOf(key).join(' ').toLowerCase();
+
 function addSentence() {
   studioKey(key => {
-    S.making.items.push({ sentence: plainText(wordsOf(key).join(' ')), keys: [key] });
+    // "Edit" on a listed sentence replaces it; other accepted answers stay if the words are still the same
+    const old = TS.editor.answering() ? S.making.items[S.making.editing ?? -1] : null;
+    const item = { sentence: plainText(wordsOf(key).join(' ')), keys: [key] };
+    if (old) {
+      if (lower(old.keys[0]) === lower(key)) item.keys.push(...old.keys.slice(1).filter(k => k !== key));
+      S.making.items[S.making.editing] = item;
+    } else S.making.items.push(item);
+    S.making.editing = null;
+    TS.editor.endAnswer();
     save(); renderMaking();
-    $('btn-to-assign').hidden = true;
-    TS.toast('Added to the assignment');
+    TS.toast(old ? 'Sentence saved' : 'Added to the assignment');
   });
+}
+
+// The assignment that is open, copied into the maker to be changed: how a downloaded file is edited later.
+function editOpen() {
+  if (S.making.items.length && !confirm('Replace the assignment you are making with a copy of the one that is open?')) return;
+  const a = S.current;
+  S.making = { title: a.title, need: a.need, items: a.items.map(it => ({ sentence: it.sentence, keys: it.keys.slice() })) };
+  fail([]); save(); renderMaking();
 }
 
 function startSentence() {
   const words = $('mk-type').value.trim().replace(/[.?!]+$/, '').split(/\s+/).filter(Boolean);
   if (!words.length) return fail(['Type the sentence first.']);
   if (!TS.editor.startAnswer(words)) return;
+  S.making.editing = null; save();
   fail([]); $('mk-type').value = '';
   $('seg-tab').querySelector('[data-tab=trees]').click();
-  $('btn-to-assign').hidden = false;
   TS.toast('Build the tree over the words, then press “Add to assignment”');
 }
 
@@ -231,14 +259,24 @@ function renderMaking() {
     const li = el('li', {}, list);
     el('span', {}, li, it.sentence + (it.keys.length > 1 ? ` (${it.keys.length} answers)` : ''));
     const row = el('div', { className: 'btns' }, li);
+    el('button', { title: 'Change this sentence or its answer' }, row, 'Edit').onclick = () => {
+      if (!TS.editor.editAnswer(it.keys[0])) return;
+      S.making.editing = i; fail([]); save();
+      $('seg-tab').querySelector('[data-tab=trees]').click();
+      TS.toast('Change the tree, then press “Save this sentence”');
+    };
     el('button', { title: 'Also accept the tree now on the Trees tab, for this sentence' }, row, '+ accept another').onclick = () => studioKey(key => {
       const low = k => wordsOf(k).join(' ').toLowerCase();
       if (low(key) !== low(it.keys[0])) return fail([`Its words are not “${plainText(wordsOf(it.keys[0]).join(' '))}”.`]);
       if (it.keys.includes(key)) return fail(['That answer is already accepted.']);
       it.keys.push(key); save(); renderMaking();
     });
-    el('button', {}, row, 'Remove').onclick = () => { S.making.items.splice(i, 1); fail([]); save(); renderMaking(); };
+    el('button', {}, row, 'Remove').onclick = () => {
+      S.making.removed = { item: S.making.items.splice(i, 1)[0], at: i };
+      S.making.editing = null; fail([]); save(); renderMaking();
+    };
   });
+  $('mk-unremove').hidden = !S.making.removed;
   for (const id of ['mk-download', 'mk-link', 'mk-try']) $(id).disabled = !S.making.items.length;
   $('mk-make-need').value = S.making.need || 2;
   const short = S.making.items.length ? Object.entries(coverage(making())).filter(([, n]) => n < (S.making.need || 2)) : [];
@@ -268,6 +306,12 @@ function wire() {
   $('mk-make-need').onchange = e => { S.making.need = +e.target.value; save(); renderMaking(); };
   $('mk-add').onclick = addSentence;
   $('mk-start').onclick = startSentence;
+  $('mk-load').onclick = editOpen;
+  $('mk-unremove').onclick = () => {
+    const { item, at: i } = S.making.removed;
+    S.making.items.splice(i, 0, item);
+    S.making.removed = null; save(); renderMaking();
+  };
   $('mk-type').onkeydown = e => { if (e.key === 'Enter') startSentence(); };
   $('btn-to-assign').onclick = () => {
     $('tab-mark').click();
@@ -276,7 +320,7 @@ function wire() {
     $('mk-teach').scrollIntoView({ block: 'nearest' });
   };
   $('mk-float-check').onclick = check;
-  $('mk-float-next').onclick = () => go(progress().at + 1);
+  $('mk-float-next').onclick = () => go(at() + 1);
   $('mk-copy').onclick = copyResults;
   $('mk-reset').onclick = newStudent;
   $('mk-name').value = S.name || '';
@@ -295,10 +339,28 @@ function wire() {
 // ---------------------------------------------------------------- tabs and links
 function show() {
   if (onTab()) {
-    if (shown !== S.current.items[progress().at]) { openItem(); render(); }
+    if (shown !== S.current.items[at()]) { openItem(); render(); }
     renderMaking();
   } else if (shown) { TS.editor.close(); shown = null; }
 }
+// The page may be open in several browser tabs. Take in what another one saved, so that this one never writes old work
+// back over it. Which assignment and sentence this tab is looking at stay its own.
+async function sync(e) {
+  if (e.key === LEDGER) { ledger = await store.load(); if (onTab()) renderSkills(); return; }
+  if (e.key !== STORE || !e.newValue) return;
+  let other;
+  try { other = JSON.parse(e.newValue); } catch (err) { return; }
+  S.work = other.work || {};
+  S.making = other.making || S.making;
+  S.name = other.name;
+  if (!onTab()) return;
+  $('mk-name').value = S.name || '';
+  renderMaking();
+  const changed = JSON.stringify(S.work[workKey(S.current.items[at()])]?.draft ?? null) !== inEditor;
+  if (changed) openItem();
+  if (changed || $('mk-result').hidden) render();
+}
+
 async function fromLink() {
   const m = /^#mark=(.+)$/.exec(location.hash);
   if (!m) return;
@@ -312,6 +374,7 @@ if (TS && TS.editor) {
   $('tab-mark').hidden = false;
   document.addEventListener('studio-tab', show);
   window.addEventListener('hashchange', fromLink);
+  window.addEventListener('storage', sync);
   show();
   fromLink();
 }

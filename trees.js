@@ -54,7 +54,7 @@ let fmt = 'bracket';          // how the text box writes the tree
 let sel = null;               // { kind:'node'|'arrow', id }
 let marks = null;             // marking: Map of node id (string) -> 'ok' | 'wrong', painted behind the labels; cleared by any edit
 let space = null, parked = null;   // set while the Marking tab borrows the editor; parked holds the Trees tab's own page
-let answering = false;             // a teacher is building an answer on the Trees tab, over words typed on the Marking tab
+let pendingAnswer = null;          // an answer to lay out on the Trees page once the editor is handed back
 let view = { x: 0, y: 0, k: 2 };
 let L = null, bounds = null;  // layout of the current doc and the bounds of what is drawn
 let ui = { mode: 'build', text: false, cat: 'X', zero: true };   // saved with the page, but not part of the tree
@@ -1211,7 +1211,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.altKey) return;
-  if (k === 'Tab') { e.preventDefault(); if (e.shiftKey) opWrap(id); else opAddChild(id); }          // Tab: daughter, Shift+Tab: mother
+  if (k === 'Tab' && !space) { e.preventDefault();     // on the Marking tab, Tab just moves about the page as usual
+    if (e.shiftKey) opWrap(id); else opAddChild(id); }          // Tab: daughter, Shift+Tab: mother
   else if (k === 'F1') { e.preventDefault(); opAddChild(id); }                                      // as in TreeForm: F1 down,
   else if (k === 'F2') { e.preventDefault(); opWrap(id); }                                          // F2 up
   else if (k === 'Enter') { e.preventDefault(); opAddSister(id, !e.shiftKey); }                      // Enter: sister to the right, Shift+Enter: to the left
@@ -1361,11 +1362,12 @@ function loadSource(text, arrows, align) {
 $('examples').addEventListener('change', e => {
   const ex = EXAMPLES[e.target.value];
   e.target.value = '';
-  if (ex) { loadSource(ex.src, ex.arrows, !!ex.align); fmt = /^\\Tree/.test(ex.src) ? 'qtree' : fmt; refreshUI(); syncSource(); }
+  if (ex) { setAnswering(false); loadSource(ex.src, ex.arrows, !!ex.align); fmt = /^\\Tree/.test(ex.src) ? 'qtree' : fmt; refreshUI(); syncSource(); }
 });
 $('btn-newtree').addEventListener('click', () => {
   if (doc.roots.length && !confirm('Clear the page and start again? (Undo brings it back.)')) return;
   edit(() => { doc.roots = []; doc.arrows = []; sel = null; });
+  setAnswering(false);
   fit();
 });
 
@@ -1497,7 +1499,7 @@ function wrapWith(kind, f) {            // put a new piece directly above the no
 // an assignment) it also goes above a selected top piece. Otherwise it hangs under the selected node.
 function clickTile(kind) {
   const id = selNodeId(), f = id !== null ? findNode(id) : null;
-  const up = !!space || answering;
+  const up = !!space || !!ui.answering;
   if (f && !['word', 'trace', 'empty'].includes(kind) && (f.n.word || (up && !f.parent))) wrapWith(kind, f);
   else if (f && !f.n.tri) {
     let made;
@@ -1568,8 +1570,15 @@ function applyUI() {
   $('left').hidden = !ui.text;
   $('btn-text').classList.toggle('on', ui.text);
   $('btn-text').setAttribute('aria-pressed', ui.text ? 'true' : 'false');
+  showAnswering();
   refreshShelf();
 }
+// ui.answering: a teacher is building an answer on the Trees tab. It is the label of the button that hands it over.
+function showAnswering() {
+  $('btn-to-assign').hidden = !ui.answering;
+  if (ui.answering) $('btn-to-assign').textContent = ui.answering;
+}
+function setAnswering(label) { ui.answering = label || false; showAnswering(); saveNow(); }
 $('seg-mode').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) { ui.mode = b.dataset.mode; applyUI(); save(); } });
 $('btn-text').addEventListener('click', () => {
   const before = stage.clientWidth;
@@ -1668,7 +1677,8 @@ for (const d of document.querySelectorAll('dialog')) {
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null;
-const saveNow = () => { try { localStorage.setItem(STORE, JSON.stringify({ doc, fmt, ui })); } catch (e) { /* full or blocked */ } };
+// (always the Trees page: while the editor is borrowed that is the parked one)
+const saveNow = () => { try { localStorage.setItem(STORE, JSON.stringify({ doc: parked ? parked.doc : doc, fmt, ui })); } catch (e) { /* full or blocked */ } };
 function save() {
   if (space) { space.onSave(doc); return; }           // the borrowed page is stored by its tab, never over the Trees page
   clearTimeout(saveTimer);
@@ -1731,9 +1741,20 @@ const editorHooks = {
     parked.doc.roots = wordPieces(words, parked.doc);
     parked.doc.arrows = [];
     parked.bad = null;
-    answering = true;
+    setAnswering('✓ Add to assignment');
     return true;
   },
+  // Put a listed answer back on the Trees page to be changed (call while borrowed).
+  editAnswer(src) {
+    if (!parked) return false;
+    if (parked.doc.roots.length && !confirm('Replace the drawing on the Trees tab with this answer? (Undo there brings it back.)')) return false;
+    parked.bad = null;
+    pendingAnswer = src;
+    setAnswering('✓ Save this sentence');
+    return true;
+  },
+  answering: () => !!ui.answering,
+  endAnswer: () => setAnswering(false),
   // Show another page: `saved` if there is one, else the words as loose pieces ready to be built on.
   open({ saved, words, allows, onSave }) {
     closeEditor(false); cancelArmed();
@@ -1761,6 +1782,8 @@ const editorHooks = {
     parked = null;
     redraw(); applyView();
     if (bad) { srcEl.value = bad.text; srcEl.classList.add('bad'); errEl.className = ''; errEl.textContent = bad.message; }
+    if (pendingAnswer) { loadSource(pendingAnswer); pendingAnswer = null; }
+    saveNow();
     if (stage.clientWidth) fit(); else pendingFit = true;
   },
 };

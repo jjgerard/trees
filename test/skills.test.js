@@ -139,3 +139,10 @@ test('labels and branching are not failed just because a group is missing', () =
   assert.equal(r.skills.binary.tested, false);
   assert.ok(!r.hints.some(h => h.skill === 'category' || h.skill === 'binary'));
 });
+
+test('a label in the wrong case is pointed out', () => {
+  const said = label => mark(SEE.replace('[N dogs]', `[${label} dogs]`), SEE).nodes.flatMap(n => n.reasons).find(r => r.code === 'bad-label').message;
+  assert.match(said('n'), /did you mean N\?/);
+  assert.match(said('np'), /did you mean NP\?/);
+  assert.doesNotMatch(said('Noun'), /did you mean/);
+});

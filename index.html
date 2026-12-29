@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=17">
+<link rel="stylesheet" href="trees.css?v=18">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
@@ -175,6 +175,7 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
           <div class="btns"><button class="strong" id="mk-start">Build its tree →</button><button id="mk-add">+ Add the tree on the Trees tab</button></div>
           <div id="mk-error" role="alert" hidden></div>
           <ol id="mk-make-list"></ol>
+          <div class="btns"><button id="mk-unremove" hidden>Undo remove</button><button id="mk-load" title="Copy the open assignment (for example, one from a file) into this list">Edit the open assignment</button></div>
           <p class="muted" id="mk-short" hidden></p>
           <div class="btns"><button id="mk-download">Download file</button><button id="mk-link">Copy link</button><button id="mk-try">Try it</button></div>
         </details>
@@ -438,6 +439,7 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
     <tr><td><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>new sister on the right / left</td></tr>
     <tr><td><kbd>Delete</kbd> / <kbd>Shift</kbd>+<kbd>Delete</kbd></td><td>delete it and what is under it / delete only it</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>duplicate</td></tr>
+    <tr><td colspan="2">On the <b>Marking</b> tab, <kbd>Tab</kbd> moves around the page as usual: use <kbd>F1</kbd> and <kbd>F2</kbd>.</td></tr>
     <tr><th colspan="2">Change it</th></tr>
     <tr><td><kbd>R</kbd> or double-click</td><td>retype the label</td></tr>
     <tr><td><kbd>T</kbd></td><td>triangle on / off</td></tr>
@@ -511,8 +513,8 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
     t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
   }
 </script>
-<script src="trees.js?v=14"></script>
-<script src="gloss.js?v=4"></script>
-<script type="module" src="marking-tab.js?v=3"></script>
+<script src="trees.js?v=15"></script>
+<script src="gloss.js?v=5"></script>
+<script type="module" src="marking-tab.js?v=4"></script>
 </body>
 </html>

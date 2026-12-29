@@ -313,7 +313,7 @@ body.gloss-tab #g-page { display: flex; }
 body.mark-tab #mk { display: flex; }
 #mk .pad { overflow-y: auto; }
 body.mark-tab #right, body.mark-tab #left, body.mark-tab #empty, body.mark-tab #photo-menu,
-body.mark-tab #btn-newtree, body.mark-tab #btn-export, body.mark-tab #btn-photo-top, body.mark-tab #btn-text, body.mark-tab #examples,
+body.mark-tab #btn-newtree, body.mark-tab #btn-to-assign, body.mark-tab #btn-export, body.mark-tab #btn-photo-top, body.mark-tab #btn-text, body.mark-tab #examples,
 body.mark-tab #parts [data-tile=tri], body.mark-tab #parts [data-tile=word], body.mark-tab #parts [data-tile=trace], body.mark-tab #parts [data-tile=empty] { display: none !important; }
 #mk-nav { display: flex; flex-wrap: wrap; gap: 4px; }
 #mk-nav button { border: 1px solid var(--line); background: #fff; border-radius: 6px; min-width: 30px; padding: 3px 7px; cursor: pointer; }

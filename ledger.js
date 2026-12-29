@@ -2,7 +2,7 @@
 // Rules (PLAN.md): a skill is passed after it is right in `need` different sentences, and is never taken away.
 // The first check of a sentence is recorded once and never rewritten; `need` first-try successes earn a clean-pass star.
 // The record is the student's, not the assignment's: it carries across assignments.
-import { SKILLS } from './marking.js?v=3';
+import { SKILLS } from './marking.js?v=4';
 
 export const emptyLedger = () => ({ version: 1, skills: {}, first: {} });
 
