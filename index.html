@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=18">
+<link rel="stylesheet" href="trees.css?v=19">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
@@ -171,6 +171,17 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
             Students get the words, not the tree. This is for practice: the answers travel inside the file or link, so someone determined can read them.</p>
           <label class="f">Title <input type="text" id="mk-make-title" maxlength="120" placeholder="Week 3: PP attachment"></label>
           <label class="f">Sentences needed to pass a skill <select id="mk-make-need"><option>1</option><option selected>2</option><option>3</option></select></label>
+          <details id="mk-import">
+            <summary>Import an existing module</summary>
+            <p class="muted">Paste your answer trees (bracketed, or LaTeX qtree / forest, with any text around them), or a list of sentences.
+              Or choose files: Word, text, LaTeX, assignment files, or pictures of drawn trees (screenshots work).</p>
+            <textarea id="mk-paste" rows="4" placeholder="[IP [NP [N' [N Kim]]] [I' [I will] [VP [V' [V sleep]]]]]"></textarea>
+            <div class="btns"><button class="strong" id="mk-paste-go">Import this text</button><button id="mk-files-go">Choose files…</button></div>
+            <input type="file" id="mk-files" multiple accept=".docx,.txt,.tex,.md,.json,.pdf,image/*" hidden>
+            <div id="mk-import-say" role="status" hidden></div>
+            <div class="btns"><button id="mk-fill-all" hidden></button><button id="mk-discard-all" hidden>Discard all waiting</button></div>
+            <ul id="mk-inbox"></ul>
+          </details>
           <label class="f">A new sentence <input type="text" id="mk-type" maxlength="200" placeholder="Kim will see the dog"></label>
           <div class="btns"><button class="strong" id="mk-start">Build its tree →</button><button id="mk-add">+ Add the tree on the Trees tab</button></div>
           <div id="mk-error" role="alert" hidden></div>
@@ -513,8 +524,8 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
     t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
   }
 </script>
-<script src="trees.js?v=15"></script>
+<script src="trees.js?v=16"></script>
 <script src="gloss.js?v=5"></script>
-<script type="module" src="marking-tab.js?v=4"></script>
+<script type="module" src="marking-tab.js?v=5"></script>
 </body>
 </html>

@@ -1728,6 +1728,10 @@ function redraw() { sel = null; marks = null; lastKey = null; render(); refreshU
 const editorHooks = {
   trees: () => doc.roots.map(plainTree),
   setMarks: m => { marks = m; render(); },
+  // Any notation the text box takes (brackets, qtree, forest) -> plain trees, without drawing them.
+  parse(src) {
+    try { return { trees: parseTree(src).map(plainTree) }; } catch (e) { if (!(e instanceof ParseError)) throw e; return { error: e.message }; }
+  },
   studio: () => {
     const d = parked ? parked.doc : doc;
     return { trees: d.roots.map(plainTree), arrows: d.arrows.length, badText: parked ? !!parked.bad : srcEl.classList.contains('bad') };

@@ -4,7 +4,7 @@
 // The words a student is given come from the first key; further keys are other accepted answers over the same words.
 import { annotate, mark, parseBracket, parseLabel } from './marking.js?v=4';
 
-const MAX_ITEMS = 50, MAX_KEYS = 8, MAX_TEXT = 4000;
+export const MAX_ITEMS = 100, MAX_KEYS = 8, MAX_TEXT = 4000;
 
 export const wordsOf = key => annotate(parseBracket(key)).words;
 const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.toLowerCase() === b[i].toLowerCase());

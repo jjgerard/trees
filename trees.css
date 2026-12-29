@@ -358,3 +358,8 @@ body.mark-tab #parts [data-tile=tri], body.mark-tab #parts [data-tile=word], bod
   #mk-float button { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 18px; background: var(--accent); color: #fff; font-weight: 600; }
   #mk-float-say { flex-basis: 100%; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 }
+#mk-import { margin: 8px 0; }
+#mk-paste { width: 100%; font: 12px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+#mk-import-say { margin: 6px 0; font-weight: 600; }
+#mk-inbox { list-style: none; padding: 0; margin: 0; }
+#mk-inbox li { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0; overflow-wrap: anywhere; }

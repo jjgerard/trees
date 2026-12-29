@@ -52,6 +52,8 @@ right on the first try earns a star.
   any other way can be added too. Add other accepted answers for a sentence the same way, then share a link or a `.json` file.
   Unfinished trees are refused, and a tree that skips a level (NP straight over N) is offered with the level filled in.
   **Edit** changes a listed sentence; to change a downloaded assignment, open it and press **Edit the open assignment**.
+  **Import an existing module** takes pasted bracketings, Word, text, LaTeX and assignment files, pictures of drawn trees
+  (read by the photo service) or a plain list of sentences. Sound trees are added; the rest wait to be checked.
   Sending a changed assignment again keeps what students have already drawn for unchanged sentences.
 - **Results.** **Copy my results** gives a student a short report to send; it comes from their browser, so it is not proof.
   **Clear my record** readies a shared computer for the next person. Marking does not work from a downloaded copy.

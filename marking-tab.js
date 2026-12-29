@@ -3,7 +3,8 @@
 // It loads only if the browser can import modules (not from file://), and shows its tab only then.
 import { mark, SKILLS } from './marking.js?v=4';
 import { SAMPLE, toBracket, keyProblems, wordsOf, coverage, plainText, withoutFullStop, completeKey,
-  readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=4';
+  readAssignment, packAssignment, unpackAssignment, MAX_ITEMS } from './assignment.js?v=5';
+import { findTrees, findSentences, assess, readDocx } from './importer.js?v=1';
 import { record, standing, sentenceKey, report, emptyLedger, localStore } from './ledger.js?v=3';
 
 const TS = window.TreeStudio;
@@ -221,17 +222,151 @@ const lower = key => wordsOf(key).join(' ').toLowerCase();
 function addSentence() {
   studioKey(key => {
     // "Edit" on a listed sentence replaces it; other accepted answers stay if the words are still the same
-    const old = TS.editor.answering() ? S.making.items[S.making.editing ?? -1] : null;
-    const item = { sentence: plainText(wordsOf(key).join(' ')), keys: [key] };
+    const answering = TS.editor.answering();
+    const old = answering ? S.making.items[S.making.editing ?? -1] : null;
     if (old) {
+      const item = { sentence: plainText(wordsOf(key).join(' ')), keys: [key] };
       if (lower(old.keys[0]) === lower(key)) item.keys.push(...old.keys.slice(1).filter(k => k !== key));
       S.making.items[S.making.editing] = item;
-    } else S.making.items.push(item);
-    S.making.editing = null;
+    } else if (file(key) === 'full') return fail([`An assignment holds ${MAX_ITEMS} sentences. Download this one and start another.`]);
+    if (answering && S.making.inboxAt) drop(S.making.inboxAt);          // an imported one, now dealt with
+    S.making.editing = S.making.inboxAt = null;
     TS.editor.endAnswer();
     save(); renderMaking();
     TS.toast(old ? 'Sentence saved' : 'Added to the assignment');
   });
+}
+
+// Puts a key in the assignment: a second tree over the same words is another accepted answer.
+function file(key) {
+  const same = S.making.items.find(it => lower(it.keys[0]) === lower(key));
+  if (same) {
+    if (same.keys.includes(key) || same.keys.length >= 8) return 'same';
+    same.keys.push(key);
+    return 'another';
+  }
+  if (S.making.items.length >= MAX_ITEMS) return 'full';
+  S.making.items.push({ sentence: plainText(wordsOf(key).join(' ')), keys: [key] });
+  return 'new';
+}
+
+// ---------------------------------------------------------------- importing an existing module
+// Sound trees go straight in. Everything else waits in S.making.inbox until the teacher has looked at it.
+const inbox = () => (S.making.inbox ||= []);
+const drop = id => { S.making.inbox = inbox().filter(e => e.id !== id); };
+const wait = entry => { if (inbox().length < 200) inbox().push({ id: (S.making.nextId = (S.making.nextId || 0) + 1), ...entry }); };
+const tally = () => ({ added: 0, another: 0, same: 0, waiting: inbox().length, notes: [] });
+
+// One bracketing (or LaTeX tree). `from` is set for a picture: those are never trusted without a look.
+function importTree(source, movement, count, from) {
+  const { trees, error } = TS.editor.parse(source);
+  const short = from || source.replace(/\s+/g, ' ').slice(0, 60);
+  if (error || trees.length !== 1 || trees[0].word) return wait({ sentence: short, why: error || 'This could not be read as one tree.' });
+  const a = assess(trees[0], { movement });
+  const sentence = plainText(wordsOf(a.key).join(' ')) || short;
+  if (from) return wait({ sentence, key: a.full || a.key, picture: true, why: `Read from ${from}. Open it and check it against your original.` + (a.status === 'problem' ? ' ' + a.why : '') });
+  if (a.status !== 'ready') return wait({ sentence, key: a.key, full: a.full, why: a.why });
+  const filed = file(a.key);
+  if (filed === 'full') return wait({ sentence, key: a.key, why: `The assignment is full (${MAX_ITEMS} sentences).` });
+  count[filed === 'new' ? 'added' : filed]++;
+}
+
+function importText(text, count) {
+  const { trees, broken } = findTrees(text);
+  for (const t of trees) importTree(t.source, t.movement, count);
+  for (const line of broken) wait({ sentence: line, why: 'A bracket is never closed. Fix it in your file and import that tree again.' });
+  if (trees.length || broken.length) return;
+  const sentences = findSentences(text);
+  for (const s of sentences) wait({ sentence: s.replace(/[.?!]+$/, ''), plain: true, why: 'A sentence with no tree yet.' });
+  if (!sentences.length) count.notes.push('No trees or sentences found in the text.');
+}
+
+async function readPictures(pictures, count) {
+  if (!TS.PHOTO_ENDPOINT) { count.notes.push('Pictures cannot be read here.'); return; }
+  if (!confirm(`${pictures.length} picture${pictures.length > 1 ? 's' : ''} will be sent to an AI reader (Claude, from Anthropic) to be turned into trees. ` +
+    'Do not send anything with student names or private material. Send them?')) return;
+  for (const [i, p] of pictures.entries()) {
+    say(`Reading picture ${i + 1} of ${pictures.length}…`);
+    try {
+      const image = await TS.photoToJpeg(p.blob);
+      let r, d;
+      for (let tries = 0; ; tries++) {
+        r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
+        d = await r.json().catch(() => ({}));
+        if (r.status !== 429 || tries === 3) break;
+        say(`Waiting a moment before picture ${i + 1}…`);              // the reader limits how fast pictures come
+        await new Promise(done => setTimeout(done, 20000));
+      }
+      if (!r.ok || !d.tree) wait({ sentence: p.name, why: d.error || 'Could not read this picture.' });
+      else importTree(d.tree, !!(d.arrows || []).length, count, p.name);
+    } catch (e) { wait({ sentence: p.name, why: 'Could not read this picture.' }); }
+  }
+}
+
+async function importFiles(files) {
+  const count = tally(), pictures = [];
+  for (const f of files) {
+    try {
+      if (f.size > 30e6) throw new Error('is too big.');
+      if (/^image\//.test(f.type)) pictures.push({ name: f.name, blob: f });
+      else if (/\.docx$/i.test(f.name)) {
+        const d = await readDocx(await f.arrayBuffer());
+        const found = findTrees(d.text);
+        // drawn trees come through as pictures, or (drawn with Word's own shapes) not at all
+        if (found.trees.length || found.broken.length || !d.pictures.length) importText(d.text, count);
+        for (const p of d.pictures) pictures.push({ name: `${p.name} in ${f.name}`, blob: new Blob([p.bytes], { type: p.type }) });
+      } else if (/\.json$/i.test(f.name)) {
+        for (const item of readAssignment(JSON.parse(await f.text())).items) {
+          for (const key of item.keys) { const filed = file(key); if (filed === 'new') count.added++; else if (filed !== 'full') count[filed]++; }
+        }
+      } else if (/\.(txt|tex|md|text)$/i.test(f.name)) importText(await f.text(), count);
+      else throw new Error(/\.pdf$/i.test(f.name) ? 'is a PDF, which cannot be read. Copy its text and paste it here, or take screenshots of the trees.'
+        : 'is not a kind of file that can be read. Use .docx, .txt, .tex, .json or pictures.');
+    } catch (e) { count.notes.push(e instanceof SyntaxError ? `${f.name} is not an assignment file.` : `${f.name}: ${e.message}`); }
+  }
+  if (pictures.length) await readPictures(pictures, count);
+  if (!S.making.title && files.length === 1) S.making.title = files[0].name.replace(/\.\w+$/, '').slice(0, 120);
+  showImport(count);
+}
+
+const say = text => { const e = $('mk-import-say'); e.textContent = text; e.hidden = !text; };
+function showImport(count) {
+  const waiting = inbox().length - count.waiting;
+  say([`Added ${count.added} sentence${count.added === 1 ? '' : 's'}` + (count.another ? `, ${count.another} extra accepted answer${count.another === 1 ? '' : 's'}` : '') +
+    (count.same ? `, skipped ${count.same} already there` : '') + '.', waiting ? `${waiting} need your attention below.` : '', ...count.notes].filter(Boolean).join(' '));
+  save(); renderMaking();
+}
+
+function openEntry(entry) {
+  const ok = entry.plain ? TS.editor.startAnswer(entry.sentence.split(/\s+/)) : TS.editor.editAnswer(entry.key);
+  if (!ok) return;
+  S.making.editing = null; S.making.inboxAt = entry.id; save();
+  $('seg-tab').querySelector('[data-tab=trees]').click();
+  TS.toast(entry.plain ? 'Build the tree, then press “Add to assignment”' : 'Check and fix the tree, then press “Save this sentence”');
+}
+
+function renderInbox() {
+  const list = $('mk-inbox'); list.textContent = '';
+  const put = (entry, key) => { if (file(key) === 'full') return false; drop(entry.id); return true; };
+  for (const entry of inbox()) {
+    const li = el('li', {}, list);
+    el('b', {}, li, entry.sentence);
+    el('div', { className: 'muted' }, li, entry.why);
+    const row = el('div', { className: 'btns' }, li);
+    const button = (label, run) => { el('button', {}, row, label).onclick = run; };
+    if (entry.full) {
+      button('Add with the levels filled in', () => { if (put(entry, entry.full)) { save(); renderMaking(); } });
+      if (!keyProblems(entry.key).length) button('Add as it is', () => { if (put(entry, entry.key)) { save(); renderMaking(); } });
+    } else if (entry.plain) button('Build its tree', () => openEntry(entry));
+    else if (entry.key) button(entry.picture ? 'Check it' : 'Open and fix', () => openEntry(entry));
+    button('Discard', () => { drop(entry.id); save(); renderMaking(); });
+  }
+  const levels = inbox().filter(e => e.full && !e.picture);
+  $('mk-fill-all').hidden = levels.length < 2;
+  $('mk-fill-all').textContent = `Fill in the levels for all ${levels.length}`;
+  $('mk-fill-all').onclick = () => { for (const e of levels) if (!put(e, e.full)) break; save(); renderMaking(); };
+  $('mk-discard-all').hidden = inbox().length < 2;
+  if (inbox().length) $('mk-import').open = true;
 }
 
 // The assignment that is open, copied into the maker to be changed: how a downloaded file is edited later.
@@ -246,7 +381,7 @@ function startSentence() {
   const words = $('mk-type').value.trim().replace(/[.?!]+$/, '').split(/\s+/).filter(Boolean);
   if (!words.length) return fail(['Type the sentence first.']);
   if (!TS.editor.startAnswer(words)) return;
-  S.making.editing = null; save();
+  S.making.editing = S.making.inboxAt = null; save();
   fail([]); $('mk-type').value = '';
   $('seg-tab').querySelector('[data-tab=trees]').click();
   TS.toast('Build the tree over the words, then press “Add to assignment”');
@@ -261,7 +396,7 @@ function renderMaking() {
     const row = el('div', { className: 'btns' }, li);
     el('button', { title: 'Change this sentence or its answer' }, row, 'Edit').onclick = () => {
       if (!TS.editor.editAnswer(it.keys[0])) return;
-      S.making.editing = i; fail([]); save();
+      S.making.editing = i; S.making.inboxAt = null; fail([]); save();
       $('seg-tab').querySelector('[data-tab=trees]').click();
       TS.toast('Change the tree, then press “Save this sentence”');
     };
@@ -276,6 +411,7 @@ function renderMaking() {
       S.making.editing = null; fail([]); save(); renderMaking();
     };
   });
+  renderInbox();
   $('mk-unremove').hidden = !S.making.removed;
   for (const id of ['mk-download', 'mk-link', 'mk-try']) $(id).disabled = !S.making.items.length;
   $('mk-make-need').value = S.making.need || 2;
@@ -307,6 +443,17 @@ function wire() {
   $('mk-add').onclick = addSentence;
   $('mk-start').onclick = startSentence;
   $('mk-load').onclick = editOpen;
+  $('mk-paste-go').onclick = () => {
+    const text = $('mk-paste').value;
+    if (!text.trim()) return say('Paste some text into the box first.');
+    const count = tally();
+    importText(text, count);
+    showImport(count);
+    $('mk-paste').value = '';
+  };
+  $('mk-files-go').onclick = () => $('mk-files').click();
+  $('mk-files').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) importFiles(files); };
+  $('mk-discard-all').onclick = () => { if (confirm('Discard everything still waiting?')) { S.making.inbox = []; say(''); save(); renderMaking(); } };
   $('mk-unremove').onclick = () => {
     const { item, at: i } = S.making.removed;
     S.making.items.splice(i, 0, item);
