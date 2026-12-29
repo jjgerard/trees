@@ -73,7 +73,7 @@ export function parseBracket(src) {
 
 // Known categories. A label is a category, optionally with a bar (V'), a 0 (V^0) or P (VP).
 const CATS = new Set(['Adv', 'Infl', 'Comp', 'Det', 'Aux', 'Mod', 'Neg', 'Num', 'Deg', 'Conj',
-  'N', 'V', 'A', 'P', 'T', 'C', 'D', 'I', 'X', 'Y', 'Z', 'K', 'M', 'Q']);
+  'N', 'V', 'v', 'A', 'P', 'T', 'C', 'D', 'I', 'X', 'Y', 'Z', 'K', 'M', 'Q']);
 const ALIAS = { Infl: 'I', Comp: 'C', Det: 'D' };
 
 // -> { cat, level } with level 0 (head), 1 (X') or 2 (XP); level is null if it is not an X-bar label.
@@ -84,7 +84,7 @@ export function parseLabel(label) {
   let level = null;
   let m;
   if ((m = s.match(/^(.*?)(?:\^\{?0\}?|\\zero|⁰)$/))) { s = m[1]; level = 0; }
-  else if ((m = s.match(/^(.*?)(?:['′’]|-bar|_bar|\\bar|\^\{?\\prime\}?|\^\{?'\}?)$/i))) { s = m[1]; level = 1; }
+  else if ((m = s.match(/^(.*?)(?:['′’‘´`]|-bar|_bar|\\bar|\^\{?\\prime\}?|\^\{?'\}?)$/i))) { s = m[1]; level = 1; }
   else if ((m = s.match(/^(.*?)(?:\^\{?(?:max|2)\}?)$/))) { s = m[1]; level = 2; }
   const cat = c => ALIAS[c] || c;
   if (level === null) {
@@ -143,8 +143,8 @@ const parentSpan = list => (list[0].parent ? spanKey(list[0].parent) : 'root');
 const REASON = {
   'bad-label': n => `“${n.label}” isn't an X-bar label. Use a head (V), an intermediate level (V′) or a phrase (VP).`,
   'no-head': n => n.level === 2
-    ? `A ${n.label} needs a head: it must contain a ${n.cat}′ or ${n.cat} (or another ${n.label}) of the same category.`
-    : `A ${n.label} needs a ${n.cat}′ or ${n.cat} of the same category inside it.`,
+    ? `${n.label} needs a head: it must contain a ${n.cat}′ or ${n.cat} (or another ${n.label}) of the same category.`
+    : `${n.label} needs a ${n.cat}′ or ${n.cat} of the same category inside it.`,
   'head-dominates-phrase': n => `${n.label} is a head, so it sits directly over a word, not over other phrases.`,
   'level-mismatch': () => 'This node is at the wrong level: check whether it should be a head (X), an intermediate level (X′) or a phrase (XP).',
   'missing-level': () => 'A level is missing around here. Check which of XP, X′ and X are needed between the phrase and its head.',

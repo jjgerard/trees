@@ -54,6 +54,7 @@ let fmt = 'bracket';          // how the text box writes the tree
 let sel = null;               // { kind:'node'|'arrow', id }
 let marks = null;             // marking: Map of node id (string) -> 'ok' | 'wrong', painted behind the labels; cleared by any edit
 let space = null, parked = null;   // set while the Marking tab borrows the editor; parked holds the Trees tab's own page
+let answering = false;             // a teacher is building an answer on the Trees tab, over words typed on the Marking tab
 let view = { x: 0, y: 0, k: 2 };
 let L = null, bounds = null;  // layout of the current doc and the bounds of what is drawn
 let ui = { mode: 'build', text: false, cat: 'X', zero: true };   // saved with the page, but not part of the tree
@@ -242,7 +243,8 @@ function posToLineCol(src, pos) {
 // keep what the user did by hand (positions, styles, arrows) when the text is edited: match nodes by position in the tree
 function adopt(nw, old) {
   nw.id = old.id;
-  if (nw.word === undefined && old.word) nw.word = true;
+  // only the same bare leaf stays a word: a bracket that now sits where a word was is not one
+  if (nw.word === undefined && old.word && !nw.children.length && !old.children.length && nw.label === old.label) nw.word = true;
   for (const k of ['dx', 'dy', 'bold', 'italic', 'color', 'size', 'cross', 'placed']) if (old[k] !== undefined) nw[k] = old[k];
   const m = Math.min(nw.children.length, old.children.length);
   for (let i = 0; i < m; i++) adopt(nw.children[i], old.children[i]);
@@ -1429,7 +1431,7 @@ function finishBuildDrop(e) {
 }
 
 // ------------------------------------------------------------------ the parts shelf
-const CATS = ['X', 'C', 'T', 'v', 'V', 'D', 'N', 'P', 'A', 'Adv'];
+const CATS = ['X', 'C', 'T', 'I', 'v', 'V', 'D', 'N', 'P', 'A', 'Adv'];
 const catOf = () => (ui.cat || 'X').trim() || 'X';
 function makeTile(kind) {
   const cat = catOf();
@@ -1476,12 +1478,33 @@ function placeTile(kind, wx, wy) {
   if (made && (kind === 'word' || kind === 'label')) setTimeout(() => openEditor(made.id, false), 30);
 }
 function applySnapNew(n, c) { doc.roots.push(n); applySnap(n, c); }
-function clickTile(kind) {              // a click, not a drag: hang it under the selected node, else drop it in the middle of the view
+function wrapWith(kind, f) {            // put a new piece directly above the node found by findNode
+  let made;
+  edit(() => {
+    made = makeTile(kind);
+    made.children = [f.n];
+    if (f.parent) f.parent.children[f.idx] = made;
+    else {                                          // a top node: the new one takes its place on the page, one level up
+      doc.roots[f.idx] = made;
+      made.dx = f.n.dx || 0; made.dy = (f.n.dy || 0) - doc.opts.vgap; made.placed = true;
+      delete f.n.dx; delete f.n.dy;
+    }
+    sel = { kind: 'node', id: made.id };
+  });
+  if (kind === 'label') setTimeout(() => openEditor(made.id, false), 30);
+}
+// A click, not a drag. On a word the piece goes above it. When building up from given words (marking, or an answer for
+// an assignment) it also goes above a selected top piece. Otherwise it hangs under the selected node.
+function clickTile(kind) {
   const id = selNodeId(), f = id !== null ? findNode(id) : null;
-  if (f && !f.n.tri) {
+  const up = !!space || answering;
+  if (f && !['word', 'trace', 'empty'].includes(kind) && (f.n.word || (up && !f.parent))) wrapWith(kind, f);
+  else if (f && !f.n.tri) {
     let made;
     edit(() => { made = makeTile(kind); f.n.children.push(made); sel = { kind: 'node', id: made.id }; });
     if (kind === 'word' || kind === 'label') setTimeout(() => openEditor(made.id, false), 30);
+  } else if (space) {
+    toast('Click a word or a piece first, or drag this into place');
   } else {
     const r = stage.getBoundingClientRect();
     const w = toWorld(r.left + r.width / 2, r.top + r.height / 2);
@@ -1683,25 +1706,47 @@ const plainTree = n => {                          // the editor's tree as plain 
   if (n.tri) o.tri = true;
   return o;
 };
+function wordPieces(words, target) {      // the words of a sentence as loose pieces in a row
+  let x = 0;
+  return words.map(w => {
+    const half = Math.max(20, w.length * 3.5 + 6);
+    x += half * 2;
+    return { id: target.nextId++, label: w, children: [], word: true, dx: x - half, dy: 120, placed: true };
+  });
+}
 function redraw() { sel = null; marks = null; lastKey = null; render(); refreshUI(); syncSource(); }
 const editorHooks = {
   trees: () => doc.roots.map(plainTree),
   setMarks: m => { marks = m; render(); },
-  studio: () => { const d = parked ? parked.doc : doc; return { trees: d.roots.map(plainTree), arrows: d.arrows.length }; },
+  studio: () => {
+    const d = parked ? parked.doc : doc;
+    return { trees: d.roots.map(plainTree), arrows: d.arrows.length, badText: parked ? !!parked.bad : srcEl.classList.contains('bad') };
+  },
+  // Lay out a typed sentence on the Trees tab's page, for a teacher to build the answer over (call while borrowed).
+  startAnswer(words) {
+    if (!parked) return false;
+    if (parked.doc.roots.length && !confirm('Replace the drawing on the Trees tab with these words? (Undo there brings it back.)')) return false;
+    parked.undoStack.push(JSON.stringify(parked.doc));
+    parked.redoStack = [];
+    parked.doc.roots = wordPieces(words, parked.doc);
+    parked.doc.arrows = [];
+    parked.bad = null;
+    answering = true;
+    return true;
+  },
   // Show another page: `saved` if there is one, else the words as loose pieces ready to be built on.
   open({ saved, words, allows, onSave }) {
     closeEditor(false); cancelArmed();
-    if (!space) { clearTimeout(saveTimer); saveNow(); parked = { doc, undoStack, redoStack, view: Object.assign({}, view) }; }
+    if (!space) {
+      clearTimeout(saveTimer); saveNow();
+      const bad = srcEl.classList.contains('bad') ? { text: srcEl.value, message: errEl.textContent } : null;   // a paste that failed
+      parked = { doc, undoStack, redoStack, view: Object.assign({}, view), bad };
+    }
     space = null;
     if (saved) doc = normDoc(JSON.parse(JSON.stringify(saved)));
     else {
       doc = { nextId: 1, roots: [], arrows: [], opts: DEFAULT_OPTS() };
-      let x = 0;
-      doc.roots = words.map(w => {
-        const half = Math.max(20, w.length * 3.5 + 6);
-        x += half * 2;
-        return newNode(w, { word: true, dx: x - half, dy: 120, placed: true });
-      });
+      doc.roots = wordPieces(words, doc);
     }
     undoStack = []; redoStack = [];
     space = { allows, onSave, good: snapshot() };
@@ -1711,9 +1756,11 @@ const editorHooks = {
     if (!space) return;
     closeEditor(false); cancelArmed();
     space = null;
+    const bad = parked.bad;
     ({ doc, undoStack, redoStack, view } = parked);
     parked = null;
     redraw(); applyView();
+    if (bad) { srcEl.value = bad.text; srcEl.classList.add('bad'); errEl.className = ''; errEl.textContent = bad.message; }
     if (stage.clientWidth) fit(); else pendingFit = true;
   },
 };

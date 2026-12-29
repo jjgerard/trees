@@ -2,7 +2,7 @@
 // Rules (PLAN.md): a skill is passed after it is right in `need` different sentences, and is never taken away.
 // The first check of a sentence is recorded once and never rewritten; `need` first-try successes earn a clean-pass star.
 // The record is the student's, not the assignment's: it carries across assignments.
-import { SKILLS } from './marking.js?v=2';
+import { SKILLS } from './marking.js?v=3';
 
 export const emptyLedger = () => ({ version: 1, skills: {}, first: {} });
 
@@ -31,6 +31,16 @@ export function record(ledger, words, result, need) {
 export function standing(ledger, id) {
   const s = ledger.skills[id];
   return { count: s ? s.items.length : 0, passed: !!s && s.passed, star: !!s && s.star };
+}
+
+// What a student can send their teacher. It is plain text from their own browser, so it is a report, not proof.
+export function report(ledger, { name, title, done, total, skills, date }) {
+  const lines = [`Tree marking results${name ? ' for ' + name : ''}`, `${title}: ${done} of ${total} sentences done (${date})`, ''];
+  for (const id of skills) {
+    const s = standing(ledger, id);
+    lines.push(`${s.passed ? '[passed]' : '[not yet]'} ${SKILLS[id].name}${s.star ? ' (right first time)' : ''}`);
+  }
+  return lines.join('\n');
 }
 
 // Where the ledger is kept. Accounts (PLAN.md, phase 6) replace this with a server that offers the same two calls.

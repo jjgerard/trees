@@ -340,8 +340,21 @@ body.mark-tab #parts [data-tile=tri], body.mark-tab #parts [data-tile=word], bod
 #mk summary { cursor: pointer; font-weight: 600; }
 #mk ol { padding-left: 20px; }
 #mk ol li { margin: 6px 0; }
-#mk-error { color: var(--bad); white-space: pre-line; margin: 6px 0; }
+#mk-error { color: var(--bad); white-space: pre-line; margin: 6px 0; overflow-wrap: anywhere; }
+#mk-error button { color: var(--ink); }
+#mk-error button.strong { color: #fff; }
 @media (max-width: 900px) {
   body.mark-tab #stage { order: -2; height: 52vh; }
   #mk { width: auto; border: 0; border-top: 1px solid var(--line); }        /* the parts stay next to the drawing */
+}
+#mk .f { display: block; margin: 6px 0; }
+#mk-report { width: 100%; font: 12px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+#mk details:first-of-type { margin-top: 0; border-top: 0; padding-top: 0; }
+#mk-nav { margin-top: 12px; }
+#mk-float { display: none; }
+@media (max-width: 900px) {
+  body.mark-tab #mk-float { display: flex; flex-wrap: wrap; gap: 6px; position: absolute; left: 10px; right: 10px; bottom: 56px; z-index: 6; pointer-events: none; }
+  #mk-float > * { pointer-events: auto; }
+  #mk-float button { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 18px; background: var(--accent); color: #fff; font-weight: 600; }
+  #mk-float-say { flex-basis: 100%; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 }

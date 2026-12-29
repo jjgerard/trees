@@ -1,9 +1,10 @@
 // The Marking tab: a student draws the tree for each sentence of an assignment in the tree editor and checks it;
 // a teacher makes assignments out of trees drawn on the Trees tab. Practice mode: the answers are in the assignment.
 // It loads only if the browser can import modules (not from file://), and shows its tab only then.
-import { mark, SKILLS } from './marking.js?v=2';
-import { SAMPLE, toBracket, keyProblems, wordsOf, coverage, readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=2';
-import { record, standing, sentenceKey, localStore } from './ledger.js?v=1';
+import { mark, SKILLS } from './marking.js?v=3';
+import { SAMPLE, toBracket, keyProblems, wordsOf, coverage, plainText, withoutFullStop, completeKey,
+  readAssignment, packAssignment, unpackAssignment } from './assignment.js?v=3';
+import { record, standing, sentenceKey, report, emptyLedger, localStore } from './ledger.js?v=2';
 
 const TS = window.TreeStudio;
 const store = localStore({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) });
@@ -87,6 +88,8 @@ function render(result, newly = []) {
   $('mk-count').textContent = done === a.items.length ? `All ${done} sentences done.` : `${done} of ${a.items.length} done.`;
   renderSkills();
   const res = $('mk-result');
+  floating(result);
+  $('mk-report').hidden = true;
   if (result === undefined) { res.hidden = true; return; }
   res.hidden = false; res.textContent = ''; res.className = 'res';
   if (typeof result === 'string') { res.textContent = result; return; }
@@ -116,6 +119,40 @@ function render(result, newly = []) {
   }
 }
 
+// On a phone the panel is far below the drawing, so a Check button and a one-line verdict float on the drawing itself.
+function floating(result) {
+  const say = $('mk-float-say');
+  say.textContent = result === undefined ? '' : typeof result === 'string' ? result
+    : result.complete ? '✓ Everything is right'
+    : [...result.nodes.flatMap(n => n.reasons), ...result.hints][0]?.message || 'Not yet. See the notes below.';
+  say.hidden = !say.textContent;
+  $('mk-float-next').hidden = !(result && result.complete && progress().at + 1 < S.current.items.length);
+}
+
+function shownSkills() {
+  const here = covered(S.current);
+  return Object.keys(SKILLS).filter(id => here[id] || standing(ledger, id).count);
+}
+
+function copyResults() {
+  const p = progress();
+  const box = $('mk-report');
+  box.value = report(ledger, {
+    name: $('mk-name').value.trim(), title: S.current.title, done: p.items.filter(s => s.done).length, total: p.items.length,
+    skills: shownSkills(), date: new Date().toLocaleDateString(),
+  });
+  box.hidden = false;
+  box.select();
+  navigator.clipboard?.writeText(box.value).then(() => TS.toast('Copied. Paste it into an email to your teacher.'), () => TS.toast('Select the text and copy it'));
+}
+
+function newStudent() {
+  if (!confirm('Clear every skill and every tree on the Marking tab, on this computer? Do this when someone else is about to use it. It cannot be undone.')) return;
+  ledger = emptyLedger(); store.save(ledger);
+  S.progress = {}; S.name = ''; $('mk-name').value = ''; save();
+  shown = null; openItem(); render();
+}
+
 function go(i) { progress().at = i; save(); openItem(); render(); }
 
 function check() {
@@ -124,7 +161,7 @@ function check() {
   if (trees.length !== 1) return render(trees.length ? `There are ${trees.length} separate pieces on the page. Join everything into one tree first.` : 'There is nothing on the page. Press “Start again”.');
   let r;
   try { r = mark(trees[0], item.keys); } catch (e) { return render('Could not read that tree.'); }
-  if (!r.wordsMatch) { TS.editor.setMarks(null); return render(`The words should read “${wordsOf(item.keys[0]).join(' ')}”, left to right. Check their order.`); }
+  if (!r.wordsMatch) { TS.editor.setMarks(null); return render(`The words should read “${plainText(wordsOf(item.keys[0]).join(' '))}”, left to right. Check their order.`); }
   if (r.complete) st.done = true;
   save();
   const newly = record(ledger, wordsOf(item.keys[0]), r, S.current.need);
@@ -143,15 +180,48 @@ function use(assignment) {
 const fail = lines => { const e = $('mk-error'); e.textContent = lines.join('\n'); e.hidden = !lines.length; };
 const making = () => readAssignment({ format: 'trees-assignment', version: 1, title: S.making.title, need: S.making.need, items: S.making.items });
 
-// the one tree drawn on the Trees tab, as a key; null (and says why) if it will not do
-function studioKey() {
-  const { trees, arrows } = TS.editor.studio();
-  if (trees.length !== 1) { fail([trees.length ? 'The Trees tab has several separate pieces. An answer is one tree.' : 'Draw the answer on the Trees tab first.']); return null; }
-  if (arrows) { fail(['Movement is not marked yet, so a tree with movement arrows cannot be an answer.']); return null; }
-  const key = toBracket(trees[0]);
-  const problems = keyProblems(key);
-  if (problems.length) { fail(['The checker would mark this tree wrong:', ...problems]); return null; }
-  return key;
+const EXAMPLE = "[IP [NP [N' [N Kim]]] [I' [I will] [VP [V' [V sleep]]]]]";
+
+// Takes the one tree drawn on the Trees tab and hands it to `accept` as a key, or says why it will not do.
+function studioKey(accept) {
+  const { trees, arrows, badText } = TS.editor.studio();
+  if (badText) return fail(['The text box on the Trees tab has a mistake in it, so the drawing there is not what you typed. Fix the text first.']);
+  if (!trees.length) return fail(['There is no tree on the Trees tab yet. Type a sentence above to start one.']);
+  if (trees.length > 1) return fail(['The Trees tab has several separate pieces. Join them into one tree first.']);
+  if (trees[0].word) return fail(['The Trees tab holds only words. Build the tree over them first.']);
+  if (arrows) return fail(['Movement is not marked yet, so a tree with movement arrows cannot be an answer.']);
+  const drawn = withoutFullStop(trees[0]);
+  const full = completeKey(drawn);
+  const use = tree => {
+    const key = toBracket(tree);
+    const problems = keyProblems(key);
+    if (problems.length) return fail(['This tree cannot be an answer yet:', ...problems, '', 'An answer is in X-bar form, for example', EXAMPLE]);
+    fail([]); accept(key);
+  };
+  if (!full.added.length || keyProblems(toBracket(full.tree)).length) return use(drawn);
+  fail(['Your tree skips a level:', ...[...new Set(full.added)].map(x => '• ' + x), 'A student who draws it in full would be marked wrong.']);
+  const row = el('div', { className: 'btns' }, $('mk-error'));
+  el('button', { className: 'strong' }, row, 'Add the missing levels').onclick = () => use(full.tree);
+  el('button', {}, row, 'Use my tree as it is').onclick = () => use(drawn);
+}
+
+function addSentence() {
+  studioKey(key => {
+    S.making.items.push({ sentence: plainText(wordsOf(key).join(' ')), keys: [key] });
+    save(); renderMaking();
+    $('btn-to-assign').hidden = true;
+    TS.toast('Added to the assignment');
+  });
+}
+
+function startSentence() {
+  const words = $('mk-type').value.trim().replace(/[.?!]+$/, '').split(/\s+/).filter(Boolean);
+  if (!words.length) return fail(['Type the sentence first.']);
+  if (!TS.editor.startAnswer(words)) return;
+  fail([]); $('mk-type').value = '';
+  $('seg-tab').querySelector('[data-tab=trees]').click();
+  $('btn-to-assign').hidden = false;
+  TS.toast('Build the tree over the words, then press “Add to assignment”');
 }
 
 function renderMaking() {
@@ -161,14 +231,12 @@ function renderMaking() {
     const li = el('li', {}, list);
     el('span', {}, li, it.sentence + (it.keys.length > 1 ? ` (${it.keys.length} answers)` : ''));
     const row = el('div', { className: 'btns' }, li);
-    el('button', { title: 'Also accept the tree now on the Trees tab, for this sentence' }, row, '+ accept another').onclick = () => {
-      const key = studioKey();
-      if (!key) return;
+    el('button', { title: 'Also accept the tree now on the Trees tab, for this sentence' }, row, '+ accept another').onclick = () => studioKey(key => {
       const low = k => wordsOf(k).join(' ').toLowerCase();
-      if (low(key) !== low(it.keys[0])) return fail([`Its words are not “${wordsOf(it.keys[0]).join(' ')}”.`]);
+      if (low(key) !== low(it.keys[0])) return fail([`Its words are not “${plainText(wordsOf(it.keys[0]).join(' '))}”.`]);
       if (it.keys.includes(key)) return fail(['That answer is already accepted.']);
-      it.keys.push(key); fail([]); save(); renderMaking();
-    };
+      it.keys.push(key); save(); renderMaking();
+    });
     el('button', {}, row, 'Remove').onclick = () => { S.making.items.splice(i, 1); fail([]); save(); renderMaking(); };
   });
   for (const id of ['mk-download', 'mk-link', 'mk-try']) $(id).disabled = !S.making.items.length;
@@ -198,12 +266,21 @@ function wire() {
 
   $('mk-make-title').oninput = e => { S.making.title = e.target.value; save(); };
   $('mk-make-need').onchange = e => { S.making.need = +e.target.value; save(); renderMaking(); };
-  $('mk-add').onclick = () => {
-    const key = studioKey();
-    if (!key) return;
-    S.making.items.push({ sentence: wordsOf(key).join(' '), keys: [key] });
-    fail([]); save(); renderMaking();
+  $('mk-add').onclick = addSentence;
+  $('mk-start').onclick = startSentence;
+  $('mk-type').onkeydown = e => { if (e.key === 'Enter') startSentence(); };
+  $('btn-to-assign').onclick = () => {
+    $('tab-mark').click();
+    $('mk-teach').open = true;
+    addSentence();
+    $('mk-teach').scrollIntoView({ block: 'nearest' });
   };
+  $('mk-float-check').onclick = check;
+  $('mk-float-next').onclick = () => go(progress().at + 1);
+  $('mk-copy').onclick = copyResults;
+  $('mk-reset').onclick = newStudent;
+  $('mk-name').value = S.name || '';
+  $('mk-name').oninput = e => { S.name = e.target.value; save(); };
   $('mk-download').onclick = () => {
     const a = making();
     TS.download(new Blob([JSON.stringify(a, null, 1)], { type: 'application/json' }), (a.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'assignment') + '.json');

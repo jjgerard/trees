@@ -2,7 +2,7 @@
 // An assignment is { format: 'trees-assignment', version: 1, title, need, items: [{ sentence, keys: [bracketing, ...] }] };
 // `need` is how many different sentences a skill has to be right in to be passed.
 // The words a student is given come from the first key; further keys are other accepted answers over the same words.
-import { annotate, mark, parseBracket } from './marking.js?v=2';
+import { annotate, mark, parseBracket, parseLabel } from './marking.js?v=3';
 
 const MAX_ITEMS = 50, MAX_KEYS = 8, MAX_TEXT = 4000;
 
@@ -16,15 +16,64 @@ export function toBracket(n) {
   return '[' + [atom(n.label), n.tri ? '\\roof' : '', ...n.children.map(toBracket)].filter(Boolean).join(' ') + ']';
 }
 
-// Why a tree cannot be used as an answer key (a list of messages; empty if it can).
-export function keyProblems(key) {
-  let words;
-  try { words = wordsOf(key); } catch (e) { return [e.message]; }
-  if (!words.length) return ['There are no words in this tree.'];
-  const r = mark(key, key);
-  const out = r.nodes.flatMap(n => n.reasons.map(x => `${n.label || '(no label)'}: ${x.message}`));
-  if (!out.length && !r.complete) out.push('The checker cannot mark this tree as correct.');
+// A word as plain text, without the editor's markup ("\emph{-s}" reads "-s").
+export const plainText = w => String(w).replace(/\\[A-Za-z]+\{/g, '').replace(/[{}]/g, '').replace(/\\/g, '');
+
+// The editor's plain tree with sentence punctuation taken off the last word.
+export function withoutFullStop(tree) {
+  const copy = n => ({ ...n, children: n.children.map(copy) });
+  const out = copy(tree);
+  let last = null;
+  const walk = n => { if (n.word) last = n; else n.children.forEach(walk); };
+  walk(out);
+  if (last) last.label = last.label.replace(/(?<=.)[.?!]+$/, '');
   return out;
+}
+
+// Fills in levels a shorthand tree skips (NP straight over N, a V' with no VP), so that students who draw them are not
+// marked wrong. -> { tree, added: [descriptions] }
+export function completeKey(tree) {
+  const added = [];
+  const walk = (n, mum) => {
+    if (n.word || n.tri) return n;
+    const me = parseLabel(n.label);
+    let children = n.children.map(c => walk(c, me));
+    if (me.level === 2) {
+      const of = c => (c.word ? {} : parseLabel(c.label));
+      const head = children.findIndex(c => of(c).cat === me.cat && of(c).level === 0);
+      if (head >= 0 && !children.some(c => of(c).cat === me.cat && of(c).level > 0)) {
+        added.push(`${me.cat}′ between ${n.label} and ${children[head].label}`);
+        children = [...children.slice(0, head), { label: me.cat + '′', children: children.slice(head) }];
+      }
+    }
+    const out = { ...n, children };
+    if (me.level === 1 && (!mum || mum.cat !== me.cat)) {
+      added.push(`${me.cat}P above ${n.label}`);
+      return { label: me.cat + 'P', children: [out] };
+    }
+    return out;
+  };
+  return { tree: walk(tree, null), added };
+}
+
+// Why a tree cannot be used as an answer key (a list of messages for a teacher; empty if it can).
+export function keyProblems(key) {
+  let words, root;
+  try { words = wordsOf(key); root = annotate(parseBracket(key)); } catch (e) { return [e.message]; }
+  if (!words.length) return ['There are no words in this tree.'];
+  const out = [];
+  if (root.nodes.some(n => ['X', 'Y', 'Z'].includes(n.cat))) out.push('Some pieces are still labelled X. Give each one a category, such as N, V or I.');
+  for (const n of root.nodes) {
+    if (!n.children.length) out.push(`${n.label || 'A node'} has nothing under it.`);
+    else if (!n.tri && !n.insideTri && n.level !== 0) {
+      for (const c of n.children) if (c.word) out.push(`“${c.label}” needs a head such as N, V or I directly above it.`);
+    }
+  }
+  const r = mark(key, key);
+  for (const n of r.nodes) for (const x of n.reasons) out.push(x.message);
+  if (!out.length && !r.complete) out.push('The checker cannot mark this tree as correct.');
+  const all = [...new Set(out)];
+  return all.length > 4 ? [...all.slice(0, 4), `…and ${all.length - 4} more.`] : all;
 }
 
 // Reads an assignment from outside (a file or a link): returns a clean copy, or throws with a message for the person.
@@ -41,7 +90,7 @@ export function readAssignment(data) {
     try { all = keys.map(wordsOf); } catch (e) { bad(where + e.message); }
     if (!all[0].length) bad(where + 'its answer has no words.');
     if (all.some(w => !sameWords(w, all[0]))) bad(where + 'its answers are not over the same words.');
-    const sentence = typeof it.sentence === 'string' && it.sentence.trim() ? it.sentence.trim().slice(0, 300) : all[0].join(' ');
+    const sentence = plainText(typeof it.sentence === 'string' && it.sentence.trim() ? it.sentence.trim() : all[0].join(' ')).slice(0, 300);
     return { sentence, keys: keys.slice() };
   });
   const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim().slice(0, 120) : 'Assignment';
@@ -74,11 +123,14 @@ export async function packAssignment(a) {
 export async function unpackAssignment(code) {
   let data;
   try {
+    // email and chat add line breaks, spaces, and punctuation right after a link
+    try { code = decodeURIComponent(code); } catch { /* not encoded */ }
+    code = code.replace(/\s+/g, '').replace(/[^A-Za-z0-9_-]+$/, '');
     let bytes = fromB64(code.slice(2));
     if (code.startsWith('z.')) bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
     else if (!code.startsWith('j.')) throw new Error();
     data = JSON.parse(new TextDecoder().decode(bytes));
-  } catch { throw new Error('That link is damaged or cut short.'); }
+  } catch { throw new Error('That link is incomplete or damaged. Copy the whole link, or ask for the assignment file instead.'); }
   return readAssignment(data);
 }
 
