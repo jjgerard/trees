@@ -1,27 +1,21 @@
 /* Tree studio: a drawing page for publication-quality syntax trees.
    Text pane (left), canvas (middle), inspector and styles (right). Plain CSS, no build step. */
-/* Colours, type and the top bar follow the Research Toolkit (jjgerard/research-toolkit, theme.css). */
-@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;
-  src:url(vendor/fonts/pjs-latin.woff2) format("woff2");
-  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;
-  src:url(vendor/fonts/pjs-latin-ext.woff2) format("woff2");
-  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* Colours and type follow julianagerard.com (site/assets/styles.css): Ulster navy, Arial. */
 :root {
-  --ink: #172d37;
-  --muted: #4f6169;
-  --panel: #f4f7f6;
-  --panel-2: #eef3f2;
-  --line: #e2e9e8;
-  --line-strong: #9fb0b4;
-  --accent: #0b7c78;
-  --accent-ink: #0a5f5c;
-  --accent-soft: #e1f3ef;
-  --band: #102a36;
-  --band-muted: #c1d0d3;
-  --board: #fbfdfc;
+  --ink: #0e1725;
+  --muted: #3d4b62;
+  --panel: #f5f7fb;
+  --panel-2: #e9edf6;
+  --line: #dde4ef;
+  --accent: #082f6c;
+  --accent-ink: #061e42;
+  --accent-soft: #e8eefa;
+  --band: #061e42;
+  --band-wash: linear-gradient(162deg, #072a56 0%, #061e42 52%, #04162f 100%);
+  --band-muted: #bacbe6;
+  --board: #fbfcfe;
   --bad: #b3261e;
-  --ui: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui: Arial, "Helvetica Neue", Helvetica, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -35,9 +29,8 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; 
 #app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; }
 
 /* ---- top bar ---- */
-#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--band); color: #fff; }
+#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--band-wash); color: #fff; }
 #bar .brand { font-weight: 800; letter-spacing: -.01em; margin-right: 6px; display: inline-flex; align-items: center; gap: 9px; }
-#bar .brand::before { content: "TS"; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px 8px 8px 3px; background: #c4e7de; color: var(--band); font-size: 11px; letter-spacing: -.04em; }
 #bar a { color: var(--band-muted); text-decoration: none; font-size: 13px; }
 #bar a:hover { text-decoration: underline; }
 #bar .spacer { flex: 1; }
@@ -89,7 +82,7 @@ button.small { padding: 4px 10px; font-size: 12px; border: 1px solid var(--line)
   width: 100%; flex: 1; min-height: 180px; resize: none; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
   background: #fff; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45; tab-size: 2; white-space: pre; overflow: auto;
 }
-#src:focus { outline: 2px solid #2a9a95; outline-offset: 0; }
+#src:focus { outline: 2px solid #83aff6; outline-offset: 0; }
 #src.bad { outline: 2px solid var(--bad); }
 #err { min-height: 18px; font-size: 12px; color: var(--bad); line-height: 1.35; }
 #err.ok { color: var(--muted); }
@@ -142,17 +135,17 @@ button.small { padding: 4px 10px; font-size: 12px; border: 1px solid var(--line)
   position: absolute; z-index: 4; border: 2px solid var(--accent); border-radius: 4px; background: #fff; padding: 0 4px; text-align: center; outline: none;
 }
 #edit[hidden] { display: none; }
-#board .grid-line { stroke: #e9efee; stroke-width: 1; }
+#board .grid-line { stroke: #e9edf6; stroke-width: 1; }
 .hit { fill: transparent; cursor: pointer; }
-.hit:hover { fill: rgba(11,124,120,.08); }
+.hit:hover { fill: rgba(11,86,146,.08); }
 #board.armed .hit:hover { fill: rgba(47,125,79,.2); }
-.selbox { fill: rgba(11,124,120,.08); stroke: #0b7c78; stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; pointer-events: none; }
+.selbox { fill: rgba(11,86,146,.08); stroke: #0b5692; stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; pointer-events: none; }
 .agh { fill: #2f7d4f; stroke: #fff; stroke-width: 1.5px; vector-effect: non-scaling-stroke; cursor: crosshair; }
 .agh-t { fill: #fff; text-anchor: middle; pointer-events: none; font-family: system-ui, sans-serif; }
 .rubber { stroke: #2f7d4f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-dasharray: 5 4; fill: none; pointer-events: none; }
-.handle { fill: #fff; stroke: #0b7c78; stroke-width: 1.5px; vector-effect: non-scaling-stroke; cursor: ns-resize; }
+.handle { fill: #fff; stroke: #0b5692; stroke-width: 1.5px; vector-effect: non-scaling-stroke; cursor: ns-resize; }
 .arrow-hit { stroke: transparent; fill: none; cursor: pointer; }
-.arrow-sel { stroke: #0b7c78; fill: none; stroke-opacity: .25; pointer-events: none; }
+.arrow-sel { stroke: #0b5692; fill: none; stroke-opacity: .25; pointer-events: none; }
 
 /* ---- inspector cards ---- */
 .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; }
@@ -183,7 +176,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
 /* ---- dialogs and toast ---- */
 dialog { max-width: 560px; border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; line-height: 1.5; }
-dialog::backdrop { background: rgba(16,42,54,.35); }
+dialog::backdrop { background: rgba(6,30,66,.35); }
 dialog h3 { margin: 0 0 8px; }
 dialog p { margin: 8px 0; }
 dialog .end { text-align: right; margin-top: 10px; }
@@ -274,7 +267,7 @@ body.gloss-tab #g-page { display: flex; }
 #g-out {
   width: 100%; flex: 1; min-height: 220px; resize: none; padding: 8px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; white-space: pre; overflow: auto; tab-size: 2;
 }
-#g-out:focus { outline: 2px solid #2a9a95; }
+#g-out:focus { outline: 2px solid #83aff6; }
 #g-err { min-height: 16px; font-size: 12px; color: var(--bad); line-height: 1.35; margin-top: 3px; }
 #g-err.ok { color: var(--muted); }
 #g-photo-note[hidden] { display: none; }
