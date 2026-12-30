@@ -10,14 +10,21 @@ linguistics. This covers what has to change in `worker/`, `account.js` and the f
   Not tried against any of the real services.
 - **Built, not published:** the front page with a drag "try it" box, the studio moved to `app.html`, home-screen install.
 
-## Decisions for the owner
+## Decided
+
+- **Free unless it costs the owner money.** Only reading a photo does, so only photo to text is paid. Trees, glosses, IPA,
+  practice, marking, courses and gradebooks are free, to instructors too.
+- **The site gets its own address** (see below).
+
+## Still open
 
 | Question | Recommendation |
 |---|---|
-| Who can run a course? | Tools, template practice and sharing a week by link stay free, so marking stays free. A **course with a gradebook** needs an instructor licence. Students pay nothing. |
 | Completion or grades? | Completion per skill. |
-| Is £15 / £30 a semester still right once a licence includes courses? | Keep it until real photo costs are known, then revisit. |
 | May real students' names and work be stored? | Ask the university (data protection) before any real class uses it. |
+| The new name and domain | Choose a name for the whole suite, not only trees. |
+
+Free courses still have to fit Cloudflare's free allowance. Check the current limits before opening courses widely.
 
 ## Who owns which files
 
@@ -39,14 +46,14 @@ Replace `classes` and `members` (both empty) with:
 `CREATE TABLE IF NOT EXISTS` will not change a table that is already there, so this needs a small migration file that drops
 `classes` and `members` first.
 
-## Licence and course are separate things
+## Courses are free; the licence is only for photos
 
-- Joining a course needs only an account and the course's code. It does not check the licence.
-- The licence decides two things: how many **different students** may be enrolled across the owner's unarchived courses
-  (30 or 60), and the shared photo allowance for the semester.
-- When a licence lapses, courses, work and marks stay and can be read and exported. Publishing, new joins and class
-  photos stop.
-- Archiving a course frees its places.
+- Creating, running and joining a course needs only an account.
+- The instructor licence stays as built: a number of students (30 or 60) who can read photos, and the shared photo
+  allowance for the semester. It is called a **class photo licence** so nobody thinks a course needs it.
+- A course can be any size. A licence's places go to the first students who join one of the holder's courses; the rest
+  have everything except class-paid photos.
+- When a licence lapses, only class photos stop.
 - A student in several courses uses the photos of whichever of those instructors has a licence with some left.
 
 ## Server routes
@@ -81,13 +88,25 @@ delete it. This has to be published before the first course is opened.
 
 ## Website
 
-- Front page: the areas (Trees, Glosses, IPA, Teaching) in place of Trees, Glosses, Marking; a card for students to enter a
-  course code; "For teaching" describes courses, not only photos.
+- Front page: says everything is free except reading photos; the areas (Trees, Glosses, IPA, Teaching) in place of Trees, Glosses, Marking; a card for students to enter a
+  course code; "For teaching" says courses are free, and the licence is for class photos.
 - Keep `app.html#gloss` and `#mark` working as links into their new places; keep the drag "try it" box.
 - The class link becomes a course link (`?join=CODE` still works).
 - Signed-in people get "My courses" in the studio's top bar.
 - App stores: keep buying on the website and have the app only sign in. Check Apple's and Google's current payment rules
   before submitting.
+
+## A dedicated address
+
+1. Buy the domain (Cloudflare Registrar keeps it beside the Worker). This is a yearly cost.
+2. Site at the domain (GitHub Pages custom domain); Worker at `api.` on the same domain.
+3. Update `SITE_URL`, `ALLOWED_ORIGINS`, the address in the pages, the Google and Microsoft redirect addresses, the PayPal
+   webhook, and the privacy page.
+4. **Saved work does not move by itself.** Browsers keep it per address, and GitHub sends the old address to the new one,
+   so people's trees, glosses and marking records on `jjgerard.github.io` would be left behind. Offer a "download my work /
+   open it on the new site" step before switching, and switch while there are still few users.
+
+Do this before real classes and real payments.
 
 ## Testing without breaking the live site
 
@@ -99,7 +118,8 @@ the site. Google, Microsoft and PayPal each need the test address added.
 
 | Step | This side | Goes with restructure phase |
 |---|---|---|
-| A | Publish the front page; fix the three items above as the branches merge | 0 and 1 |
+| A | Publish the front page; fix the items above as the branches merge | 0 and 1 |
+| A2 | New name and domain, with a way to carry saved work across | before 3 |
 | B | Test copy; try sign-in and payment for real | 0-2 (no dependency) |
 | C | New tables, course routes, enrolment, licence limits | 3 |
 | D | Server marking and `attempts` | 3 |
