@@ -67,11 +67,11 @@ wrangler secret put PAYPAL_CLIENT_ID
 wrangler secret put PAYPAL_SECRET
 ```
 
-Make each subscription plan (`low`, `medium`, `high`; price, currency, `MONTH` or `YEAR`), with the same ID and
-secret in your terminal's environment, and copy the line each prints into `wrangler.toml`. A plan left empty is not offered.
+Make the three monthly plans. The script asks for the client ID and secret; copy the lines it prints into `wrangler.toml`.
+A plan left empty is not offered. (`node make-plan.mjs sandbox low 2.50 GBP MONTH` makes just one, at a price you choose.)
 
 ```bash
-PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox low 2.50 GBP MONTH
+node make-plan.mjs sandbox
 ```
 
 The instructor licences and pay per photo need no plan: just set `PRICE_CLASS30`, `PRICE_CLASS60` and `PACK_PRICE`. A refund made
