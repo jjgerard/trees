@@ -1,9 +1,11 @@
 // Signing in and subscribing, for the photo features. Does nothing at all unless the photo service says
 // accounts are switched on, so until then the site is as it was: no button, nothing extra sent.
 const TS = window.TreeStudio, API = TS.PHOTO_ENDPOINT, TOKEN = 'trees-studio-session', VERIFIER = 'trees-studio-signin';
+const RETURN = 'trees-studio-return';                                       // the teaching page to come back to (teach.js)
 const NAMES = { microsoft: 'Microsoft', google: 'Google' };
 const PLANS = { class30: 'Instructor licence, small class', class60: 'Instructor licence, big class', low: 'Low use', medium: 'Medium use', high: 'High use' };
 const teaches = plan => String(plan).startsWith('class');
+const teaching = () => document.body.classList.contains('teach-tab');
 const money = p => new Intl.NumberFormat(undefined, { style: 'currency', currency: p.currency }).format(Number(p.price));
 let config = null, me = null, token = null;
 try { token = localStorage.getItem(TOKEN); } catch (e) { /* storage blocked */ }
@@ -65,9 +67,9 @@ function draw(note = '') {
     return b;
   };
   if (!me) {
-    el('p', {}, dialog, !config.paid ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
+    el('p', {}, dialog, !config.paid || (teaching() && !held()) ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
       : 'Picture → tree/gloss/IPA is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
-    if (config.paid && !config.plans.length && !config.pack) el('p', {}, dialog, 'Paid plans are not on sale yet.');
+    if (config.paid && !teaching() && !config.plans.length && !config.pack) el('p', {}, dialog, 'Paid plans are not on sale yet.');
     const r = row();
     for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
     if (config.providers.includes('email')) emailForm(config.providers.length > 1);
@@ -112,7 +114,7 @@ function draw(note = '') {
       licences();
     } else if (me.plan || !me.teacher) {
       el('p', {}, dialog, me.plan ? `Cancelled. You have the photo features until ${date}.`
-        : 'No subscription yet. Students: use your instructor’s link, or enter the code from it.');
+        : 'No photo subscription. Online classes are free and need none: join one from the Teaching page with “Join with a class code”.');
       if (!me.plan) codeForm();
       if (flat.length) {
         el('h3', {}, dialog, 'Monthly, for yourself');
@@ -143,8 +145,8 @@ function draw(note = '') {
 }
 function codeForm() {
   const form = el('form', { id: 'account-join' }, dialog);
-  const input = el('input', { type: 'text', autocomplete: 'off', required: true, maxLength: 20 }, el('label', { className: 'f' }, form, 'Class code'));
-  el('button', { type: 'submit' }, el('div', { className: 'btns' }, form), 'Join class');
+  const input = el('input', { type: 'text', autocomplete: 'off', required: true, maxLength: 20 }, el('label', { className: 'f' }, form, 'Photo licence code (not for online classes)'));
+  el('button', { type: 'submit' }, el('div', { className: 'btns' }, form), 'Use photo code');
   form.onsubmit = async e => {
     e.preventDefault();
     try { draw(await join(input.value)); } catch (err) { draw(err.message); }
@@ -174,6 +176,8 @@ function open(note) { draw(note); if (!dialog.open) dialog.showModal(); }
 async function signIn(provider) {
   const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
   sessionStorage.setItem(VERIFIER, verifier);
+  if (teaching()) sessionStorage.setItem(RETURN, JSON.stringify(history.state?.teach || { v: 'home' }));
+  else sessionStorage.removeItem(RETURN);
   const challenge = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   location.href = `${API}/auth/start?provider=${provider}&challenge=${challenge}`;
 }
@@ -212,9 +216,9 @@ async function returned() {
   const bought = q.get('bought'), order = q.get('token');
   if (invite) hold(invite);
   // "Sign in" on the landing page
-  if (q.get('account') !== null) { history.replaceState(null, '', location.pathname + location.hash); return open(); }
+  if (q.get('account') !== null) { history.replaceState(history.state, '', location.pathname + location.hash); return open(); }
   if (code === null && paidBack === null && invite === null && bought === null) return;
-  history.replaceState(null, '', location.pathname + location.hash);       // neither belongs in the address bar or history
+  history.replaceState(history.state, '', location.pathname + location.hash);       // neither belongs in the address bar or history
   if (code !== null) {
     let problem = 'That sign-in did not finish. Try again.';
     try {
@@ -222,8 +226,11 @@ async function returned() {
       keep(d.token); problem = '';
     } catch (e) { /* the message above */ }
     sessionStorage.removeItem(VERIFIER);
+    const back = sessionStorage.getItem(RETURN);
+    sessionStorage.removeItem(RETURN);
     await refresh();
-    open(problem);
+    if (back && !problem) TS.toast('You are signed in');                 // they are where they were: nothing to cover it with
+    else open(problem);
   } else if (bought !== null) {
     await refresh();
     let note = 'No payment was taken.';

@@ -56,7 +56,7 @@ Everything here is marked automatically.
   lambda expressions and composition. Phonology also has phoneme and rule workbenches.
 - **A skill is passed** once it is right in 2 different questions. Right on the first try earns a star.
 - **Make a course.** Weeks of questions: ready-made ones, your own (with **Try it as a student**), or old worksheets
-  brought in from Word, text, LaTeX, pictures of trees or earlier assignment files. Copy a link for a week or for all of it.
+  brought in from Word, text, LaTeX, pictures of trees or earlier assignment files. Publish an online class, or copy a practice link for a week or for all of it.
 - **Students** open the link, answer, and press **Send my results**; they paste them into an email or attach a file.
 - **Results.** Paste what students sent to get a gradebook, re-marked from their answers, and a CSV.
 - **Limits of link courses.** The answers travel inside the link, and results come from the student's browser, so treat

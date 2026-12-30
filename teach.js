@@ -516,13 +516,14 @@ function editPage(root) {
   const top = row(root);
   button(top, '👁 See it as a student', () => go({ v: 'course', src: 'own', id: course.id }));
   button(top, '📊 See results', () => go({ v: 'results', id: course.id }));
+  cloud.editPanel(root, { course, go, redraw, state: S, save });
   const how = el('details', { open: !!view.how }, root);
   el('summary', {}, how, 'How do students get this?');
   const ol = el('ol', {}, how);
   el('li', {}, ol, 'Add questions to a week below.');
-  el('li', {}, ol, 'Press “Copy link for students” on that week, and paste the link into an email or your course page. Each week’s link adds to the same class.');
-  el('li', {}, ol, 'Students answer, then send you their results. Paste them into “See results”.');
-  el('p', { className: 'muted' }, how, 'The answers travel inside the link, so someone determined could read them. Use this for practice and completion credit, not exams.');
+  el('li', {}, ol, 'For results that come in by themselves: where “Online class” appears above, press “Publish this course” and give students the joining link.');
+  el('li', {}, ol, 'For practice without sign-in: press “Copy practice link” on a week and paste it into an email or your course page. Students send you their results, and you paste them into “See results”.');
+  el('p', { className: 'muted' }, how, 'In a practice link the answers travel inside the link, so someone determined could read them. Use it for practice and completion credit, not exams.');
 
   if (view.note) { const n = say(root, view.note, view.tone || ''); setTimeout(() => n.scrollIntoView({ block: 'nearest' }), 0); }
 
@@ -564,7 +565,7 @@ function editPage(root) {
     button(add, '+ Add a question', () => go({ v: 'pick', id: course.id, wid: week.id }), 'strong');
     button(add, '+ Pick from ready-made questions', () => go({ v: 'bank', id: course.id, wid: week.id }));
     const give = row(box);
-    const link = button(give, '🔗 Copy link for students', async () => {
+    const link = button(give, '🔗 Copy practice link', async () => {
       const url = location.origin + location.pathname + '#course=' + await pack(shareable(course, week.id));
       await copyText(url, `Link for ${week.title} copied. Paste it into an email or your course page.`);
     });
@@ -593,7 +594,7 @@ function editPage(root) {
   need.value = course.need;
   need.onchange = () => { course.need = +need.value; save(); };
   const all = row(root);
-  const whole = button(all, 'Copy one link for all weeks', async () => {
+  const whole = button(all, 'Copy one practice link for all weeks', async () => {
     const url = location.origin + location.pathname + '#course=' + await pack(shareable(course));
     if (url.length > 30000 && !ask('This link is very long, and some email programs will cut it. Copy it anyway? (A week’s link, or the file for students, is safer.)')) return;
     await copyText(url, 'Link copied');
@@ -603,7 +604,6 @@ function editPage(root) {
   file.disabled = !questions;
   button(all, 'Save a backup of this course', () => downloadText(fileName(course.title) + '.json', 'application/json', JSON.stringify(course)));
   el('p', { className: 'muted' }, root, 'Your course is kept in this browser only. Save a backup now and then.');
-  cloud.editPanel(root, { course, go, redraw, state: S, save });
   button(row(root), 'Delete this course', () => {
     if (!ask(`Delete “${course.title}”, its questions and the results you have collected? It cannot be undone.`)) return;
     delete S.own[course.id]; delete S.submissions[course.id]; save(); go({ v: 'home' });
@@ -868,7 +868,7 @@ function resultsPage(root) {
   cloud.resultsPanel(root, { course, state: S, redraw });
   const kept = (S.submissions[course.id] ||= []);
   el('h2', {}, root, 'Add results students sent you');
-  el('p', { className: 'muted' }, root, 'Paste their emails or messages here (many at once is fine), or choose the files they attached.');
+  el('p', { className: 'muted' }, root, 'For students who used a practice link or file. Online class results come in by themselves. Paste emails or messages here (many at once is fine), or choose the attached files.');
   const t = el('textarea', { rows: 5, placeholder: '[TREE-RESULTS … END]' }, root);
   t.setAttribute('aria-label', 'Results from students');
   const out = el('div');
@@ -889,8 +889,8 @@ function resultsPage(root) {
   root.append(out);
 
   const rows = gradebook(course, kept);
-  el('h2', {}, root, `Gradebook: ${plural(rows.length, 'student')}`);
-  if (!rows.length) { el('p', { className: 'muted' }, root, 'Nothing yet.'); return; }
+  if (!rows.length) return;
+  el('h2', {}, root, `From results sent to you: ${plural(rows.length, 'student')}`);
   const wrap = el('div', { className: 'p-scroll' }, root);
   const table = el('table', { className: 'p-table p-book' }, wrap);
   const head = el('tr', {}, table);
@@ -931,5 +931,9 @@ if (TS?.editor) {
   window.addEventListener('storage', e => { if (e.key === STORE && e.newValue) try { S = JSON.parse(e.newValue); } catch (err) { /* ignore */ } });
   $('tab-teach').addEventListener('click', () => { if (view.v !== 'home' && $('tab-teach').classList.contains('on')) go({ v: 'home' }); }, true);
   $('tab-teach').hidden = false;
-  if (!(await fromLink()) && onTab()) { history.replaceState({ teach: view }, '', '#teach'); render(); }
+  // back from signing in: return to the page it was asked for on (done before account.js clears the address)
+  let back = null;
+  if (new URLSearchParams(location.search).has('signin')) try { back = JSON.parse(sessionStorage.getItem('trees-studio-return')); } catch (e) { /* none */ }
+  if (back) { openTeachTab(); view = back; history.replaceState({ teach: view }, '', '#teach'); render(); }
+  else if (!(await fromLink()) && onTab()) { history.replaceState({ teach: view }, '', '#teach'); render(); }
 }
