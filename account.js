@@ -270,7 +270,7 @@ async function start() {
     refused: (status, why) => {
       if (status !== 401 && status !== 402) return false;
       if (status === 401) { keep(null); me = null; show(); }
-      refresh().then(() => open(why || (status === 402 ? 'Reading photos needs a subscription, or your instructor’s class link.' : 'Sign in to read photos.')));
+      refresh().then(() => open(why || (status === 402 ? 'Picture → tree/gloss/IPA needs a subscription, or your instructor’s class link.' : 'Sign in to use picture → tree/gloss/IPA.')));
       return true;
     },
   };
