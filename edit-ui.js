@@ -36,7 +36,7 @@ const onsetMenu = (box, value) => {
 
 const FORMS = {
   symbol(box, q) {
-    let sound = q?.sound || 'ʃ';
+    let sound = q?.sound || '';
     select(el('div', { className: 'p-row' }, box), 'The sound:', [...SEGMENTS].map(([s, info]) => [s, `${s}  ${info.name}`]), sound, v => { sound = v; });
     return () => ({ sound });
   },

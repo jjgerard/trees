@@ -228,6 +228,7 @@ export function importText(text, parse) {
   // anything outside the trees may be sentences that still need one
   let rest = String(text);
   for (const t of trees) rest = rest.split(t.source).join('\n');
+  rest = rest.replace(/^([ \t]*(?:\(?\w{1,3}[.)][ \t]+)?)(?:please )?(?:draw|build|give)\b[^:\n]{0,60}:[ \t]*(?=\S)/gim, '$1');   // “Draw a tree for: …”
   const found = trees.length || broken.length
     ? findSentences(rest).filter(s => /[.!]$/.test(s) && !INSTRUCTION.test(s) && !/\\|tree/i.test(s))
     : findSentences(rest);

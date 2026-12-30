@@ -115,7 +115,6 @@ export function stressControls(parent, config, changed) {
   show();
 }
 
-
 export function toneControls(parent, config, changed) {
   const row = el('div', { className: 'p-row' }, parent);
   for (const [key, [label, options]] of Object.entries(TONE_CHOICES)) select(row, label, options, config[key] ?? '', v => { config[key] = v; changed(); });

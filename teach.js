@@ -387,7 +387,8 @@ function questionPage(root) {
     if (!ask('Clear your tree for this sentence and start again?')) return;
     delete S.drafts[draftKey]; save(); redraw();
   });
-  else if (next) button(bar, 'Skip →', () => go(next, { push: false }));
+  if (next) button(bar, 'Skip →', () => go(next, { push: false }));
+  else if (src === 'joined' && !course.online) button(bar, 'Send my results to my teacher', () => go({ v: 'handin', id }));
   if (p?.ok) { say(out, '✓ You have got this one right.', 'pass'); onward(row(out)); }
   if (w.focus && matchMedia('(pointer: fine)').matches) w.focus.focus();
   if (!tree) box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) check(); });
@@ -396,7 +397,7 @@ function questionPage(root) {
     openTree(q, S.drafts[draftKey], doc => { S.drafts[draftKey] = doc; save(); });
     $('mk-float').hidden = false;
     $('mk-float-check').onclick = check;
-    $('mk-float-sentence').textContent = q.sentence;
+    $('mk-float-sentence').textContent = q.sentence + (p ? '' : '  —  tap a word, then a letter such as N or V, then X°, X′ or XP. Drag the pieces together.');
     $('mk-float-say').hidden = true;
     $('mk-float-next').hidden = true;
   }

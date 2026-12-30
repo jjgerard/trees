@@ -12,7 +12,7 @@ import { parseBracket } from './marking.js';
 import { TS, el, keyboard, table, select, photoButton, stressControls, toneControls, drawTiers } from './widgets.js';
 import { derivations } from './lab.js';
 
-const RULE_HELP = 'One rule to a line, applied from the top down: A → B / C _ D. Use sounds, [+voice], {p, t}, C, V, ∅, # (word edge), + (morpheme), C0, (X) and α. You can type -> for →.';
+const RULE_HELP = 'One rule to a line, applied from the top down: A → B / C _ D, for example t → ɾ / V _ V (“t becomes ɾ between vowels”). Use sounds, [+voice], {p, t}, C, V, ∅, # (word edge), + (morpheme), C0, (X) and α. You can type -> for →.';
 const hint = (box, text) => { if (!text) return; const d = el('details', {}, box); el('summary', {}, d, 'Hint'); el('p', {}, d, text); };
 const textInput = (parent, value, label, onInput) => {
   const i = el('input', { type: 'text', value: value || '', autocomplete: 'off', spellcheck: false }, parent);
@@ -183,6 +183,7 @@ const WIDGETS = {
           if (picked < 0) { TS.toast('Click a tone first'); return; }
           const at = lines.findIndex(([t, x]) => t === picked && x === s);
           if (at >= 0) lines.splice(at, 1); else lines.push([picked, s]);
+          picked = -1;                    // every line is: a tone, then a syllable
           paint(`syllable ${s + 1}`);
         },
       }));

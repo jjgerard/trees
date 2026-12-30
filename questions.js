@@ -26,8 +26,11 @@ export const SKILLS = {
 };
 
 const bad = why => { throw new Error(why); };
-const text = (v, max = MAX_TEXT) => (typeof v === 'string' && v.trim() && v.length <= max ? v : bad('Something is missing or too long.'));
-const list = (v, min, max) => (Array.isArray(v) && v.length >= min && v.length <= max ? v : bad(`Give between ${min} and ${max} entries.`));
+const text = (v, max = MAX_TEXT, empty = 'Fill in all the boxes first.') => (typeof v !== 'string' || !v.trim() ? bad(empty) : v.length > max ? bad('That is too long.') : v);
+const list = (v, min, max, [one_, many] = ['entry', 'entries']) => {
+  if (!Array.isArray(v) || v.length < min) bad(min === 1 ? `Add at least one ${one_}.` : `Add at least ${min} ${many}.`);
+  return v.length > max ? bad(`That is too many ${many}: ${max} at most.`) : v;
+};
 const result = (pass, skill, message, detail) => ({ pass, skills: { [skill]: pass }, message, detail });
 // not marked: something is not filled in, so the try is not counted
 const unready = message => ({ unready: true, pass: false, skills: {}, message });
@@ -43,7 +46,7 @@ export const TYPES = {
     subject: 'syntax', name: 'Draw a syntax tree', about: 'Students build the tree for a sentence.',
     title: q => q.sentence,
     validate(q) {
-      const keys = list(q.keys, 1, MAX_KEYS).map(k => text(k));
+      const keys = list(q.keys, 1, MAX_KEYS, ['answer', 'answers']).map(k => text(k));
       const words = keys.map(k => wordsOf(k).join(' ').toLowerCase());
       if (!words[0] || words.some(w => w !== words[0])) bad('The accepted answers are not over the same words.');
       return { sentence: text(q.sentence || sentenceOf(keys[0]), 300), keys };
@@ -71,7 +74,7 @@ export const TYPES = {
       if (!String(a || '').trim()) return unready('Type one symbol first.');
       let got = null;
       try { const t = segment(a.trim()); if (t.length === 1 && !t[0].marks) got = t[0].base; } catch (e) { /* not a symbol */ }
-      return result(got === q.sound, 'symbols', got === q.sound ? 'Right.' : got ? `[${got}] is the ${SEGMENTS.get(got).name}. Try again.` : 'That is not one IPA symbol. Use the keyboard below.');
+      return result(got === q.sound, 'symbols', got === q.sound ? 'Right.' : got ? `[${got}] is the ${SEGMENTS.get(got).name}. Try again.` : 'That is not one IPA symbol. Click it on the keyboard below instead of spelling it.');
     },
   },
 
@@ -79,7 +82,7 @@ export const TYPES = {
     subject: 'phonetics', name: 'Pick a natural class', about: 'Students choose every English sound with the features you give.',
     title: q => specText(q.spec),
     validate(q) {
-      const spec = list(q.spec, 1, 8).map(x => (Array.isArray(x) && x.length === 2 ? [String(x[0]), String(x[1])] : bad('Choose features.')));
+      const spec = list(q.spec, 1, 8, ['feature', 'features']).map(x => (Array.isArray(x) && x.length === 2 ? [String(x[0]), String(x[1])] : bad('Choose features.')));
       if (!classOf(spec, DRILL_INVENTORY).length) bad('No English sound has that set of features.');
       return { spec };
     },
@@ -96,16 +99,17 @@ export const TYPES = {
   transcribe: {
     subject: 'phonetics', name: 'Transcribe a word', about: 'Students write an English word in IPA. You list the answers you accept.',
     title: q => `Transcribe “${q.word}”`,
-    validate: q => ({ word: text(q.word, 60), accepted: list(q.accepted, 1, 12).map(x => text(x, 60)) }),
+    validate: q => ({ word: text(q.word, 60, 'Type the English word first.'), accepted: list(q.accepted, 1, 12, ['answer you accept', 'answers']).map(x => text(x, 60)) }),
     check(q, a) {
       const got = plainIpa(a || '');
       if (!got) return unready('Type your transcription first.');
       const keys = q.accepted.map(plainIpa);
       if (keys.includes(got)) return result(true, 'transcription', 'Right.');
+      const spelling = got === plainIpa(q.word) || /sh|ch|th|ee|oo|ck|[cqxy]/.test(String(a).toLowerCase()) && !keys.some(k => /[cqxy]/.test(k));
+      if (spelling) return result(false, 'transcription', 'That looks like ordinary spelling. Write the sounds with IPA symbols from the keyboard below: for example ʃ is the “sh” sound and θ the “th” in “thin”.');
       let best = keys[0], same = 0;
       for (const k of keys) { let i = 0; while (i < k.length && k[i] === got[i]) i++; if (i >= same) { same = i; best = k; } }
-      return result(false, 'transcription', /[cqxy]/.test(got) && !/[cqxy]/.test(best) ? 'Check your symbols: ordinary spelling letters are not always IPA letters. Think about each sound, not the spelling.'
-        : same ? `The first ${count(same, 'symbol is', 'symbols are')} right. Listen again to what comes next.` : 'Not yet. Say the word aloud and take it one sound at a time.');
+      return result(false, 'transcription', same ? `The first ${count(same, 'symbol is', 'symbols are')} right. Listen again to what comes next.` : 'Not yet. Say the word aloud and take it one sound at a time.');
     },
   },
 
@@ -113,10 +117,10 @@ export const TYPES = {
     subject: 'phonology', name: 'Phonemes or allophones?', about: 'Students decide whether two sounds contrast, and write a rule if not.',
     title: q => q.title || `[${q.a}] and [${q.b}]`,
     validate(q) {
-      const data = text(q.data);
+      const data = text(q.data, MAX_TEXT, 'Type the data first, one word to a line.');
       const { words, errors } = parseData(data);
       if (errors.length) bad(errors[0]);
-      const a = text(q.a, 8), b = text(q.b, 8);
+      const a = text(q.a, 8, 'Type the first sound.'), b = text(q.b, 8, 'Type the second sound.');
       const r = analyse(words, a, b);
       if (r.verdict === 'missing') bad('Both sounds must appear in the data.');
       return { data, a, b, title: q.title ? String(q.title).slice(0, 120) : '' };
@@ -144,7 +148,7 @@ export const TYPES = {
     subject: 'phonology', name: 'Write rules', about: 'Students write rules that turn underlying forms into surface forms.',
     title: q => q.title || 'Write the rules',
     validate(q) {
-      const data = list(q.data, 1, 40).map(x => [text(x?.[0], 80), text(x?.[1], 80)]);
+      const data = list(q.data, 1, 40, ['word', 'words']).map(x => [text(x?.[0], 80), text(x?.[1], 80)]);
       for (const [ur, sr] of data) { segment(ur.replace(/\+/g, '')); segment(sr); }
       return { data, note: String(q.note || '').slice(0, 500), title: String(q.title || '').slice(0, 120), ordering: !!q.ordering };
     },
@@ -163,8 +167,8 @@ export const TYPES = {
     subject: 'phonology', name: 'Underlying forms from a paradigm', about: 'Students give underlying forms and rules for a table of words.',
     title: q => q.title || 'Underlying forms',
     validate(q) {
-      const columns = list(q.columns, 2, 6).map(c => [text(c?.[0], 40), !!c?.[1]]);
-      const rows = list(q.rows, 2, 20).map(r => list(r, columns.length + 1, columns.length + 1).map(x => text(x, 40)));
+      const columns = list(q.columns, 2, 6, ['column heading', 'column headings']).map(c => [text(c?.[0], 40), !!c?.[1]]);
+      const rows = list(q.rows, 2, 20, ['word', 'words']).map(r => (r.length === columns.length + 1 ? r : bad(`Each line needs a meaning and ${columns.length} forms, separated by commas. Check the line starting “${r[0] || ''}”.`)).map(x => text(x, 40)));
       for (const r of rows) for (const form of r.slice(1)) segment(form);
       return { columns, rows, hint: String(q.hint || '').slice(0, 500), title: String(q.title || '').slice(0, 120) };
     },
@@ -187,7 +191,7 @@ export const TYPES = {
     title: q => q.title || `Syllables: ${q.words.slice(0, 3).join(', ')}`,
     validate(q) {
       const onsets = ONSETS[q.onsets] ? q.onsets : bad('Choose which onsets are allowed.');
-      const words = list(q.words, 1, 12).map(w => text(w, 40));
+      const words = list(q.words, 1, 12, ['word', 'words']).map(w => text(w, 40));
       for (const w of words) syllabify(w, ONSETS[onsets]);
       return { onsets, words, note: String(q.note || '').slice(0, 500), title: String(q.title || '').slice(0, 120) };
     },
@@ -206,7 +210,7 @@ export const TYPES = {
     title: q => q.title || 'Stress',
     validate(q) {
       const onsets = ONSETS[q.onsets] ? q.onsets : 'rising';
-      const data = list(q.data, 3, 20).map(w => text(w, 40));
+      const data = list(q.data, 3, 20, ['word', 'words']).map(w => text(w, 40));
       if (data.some(w => !w.includes('ˈ'))) bad('Every word needs ˈ before its stressed syllable.');
       return { data, onsets, title: String(q.title || '').slice(0, 120) };
     },
@@ -221,7 +225,7 @@ export const TYPES = {
     subject: 'phonology', name: 'Draw association lines', about: 'Students link tones to syllables.',
     title: q => q.title || `Lines: ${q.word} ${q.melody}`,
     validate(q) {
-      const word = text(q.word, 40), melody = text(q.melody, 40);
+      const word = text(q.word, 40, 'Type the word first.'), melody = text(q.melody, 40, 'Type the tones first, such as H L.');
       if (!syllablesOf(word).length) bad('The word needs a vowel.');
       parseMelody(melody);
       const config = {};
@@ -241,7 +245,7 @@ export const TYPES = {
     subject: 'phonology', name: 'Find the tone principles', about: 'Students work out how tones are linked from your words.',
     title: q => q.title || 'Tone',
     validate(q) {
-      const data = list(q.data, 2, 20).map(r => [text(r?.[0], 40), text(r?.[1], 40), text(r?.[2], 60)]);
+      const data = list(q.data, 2, 20, ['word', 'words']).map(r => [text(r?.[0], 40), text(r?.[1], 40), text(r?.[2], 60)]);
       for (const [w, m] of data) { syllablesOf(w); parseMelody(m); }
       return { data, title: String(q.title || '').slice(0, 120) };
     },
@@ -270,7 +274,7 @@ export const TYPES = {
     title: q => q.title || q.sentences.map(s => s[0]).join(' ').slice(0, 60),
     validate(q) {
       const model = q.model && Array.isArray(q.model.individuals) ? q.model : MODEL;
-      const sentences = list(q.sentences, 2, 8).map(s => [text(s?.[0], 200), text(s?.[1], 300)]);
+      const sentences = list(q.sentences, 2, 8, ['sentence', 'sentences']).map(s => [text(s?.[0], 200), text(s?.[1], 300)]);
       for (const [, f] of sentences) truth(f, model);
       return { sentences, title: String(q.title || '').slice(0, 120), ...(model === MODEL ? {} : { model }) };
     },
@@ -301,7 +305,7 @@ export const TYPES = {
     subject: 'semantics', name: 'Compose a tree', about: 'Students give the type at each node, and the meaning of the sentence.',
     title: q => sentenceOf(q.tree).replace(/(^| )t_?\d|(^| )\d(?= |$)/g, ''),
     validate(q) {
-      const tree = text(q.tree);
+      const tree = text(q.tree, MAX_TEXT, 'Type the tree in brackets first, such as [S [NP [N Ann]] [VP [V smokes]]].');
       const lexicon = q.lexicon && typeof q.lexicon === 'object' ? q.lexicon : undefined;
       const r = compose(parseBracket(tree), lexicon || LEXICON);
       if (r.root.type !== 't') bad('The whole tree should come out as a sentence (type t).');

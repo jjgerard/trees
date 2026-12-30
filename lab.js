@@ -89,7 +89,7 @@ function derivationTable(out, rules, derivations, expected) {
   table(out, ['', ...derivations.map(() => '')], rows).rows[0].remove();
 }
 
-const RULE_HELP = 'One rule to a line, applied from the top down: A → B / C _ D. Use sounds, [+voice], {p, t}, C, V, ∅, # (word edge), + (morpheme), C0, (X) and α. A name before a colon labels the rule. -> works for →.';
+const RULE_HELP = 'One rule to a line, applied from the top down: A → B / C _ D, for example t → ɾ / V _ V (“t becomes ɾ between vowels”). Use sounds, [+voice], {p, t}, C, V, ∅, # (word edge), + (morpheme), C0, (X) and α. A name before a colon labels the rule. -> works for →.';
 
 function rules(root) {
   el('p', { className: 'muted' }, root, RULE_HELP);
