@@ -7,7 +7,7 @@
 <meta name="description" content="Linguistics tools online: syntax trees, glossed examples, IPA, and practice that marks itself.">
 <script>
 // Sign-in and PayPal send people back to this address, and old links point here: pass those straight to the studio.
-if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /[?&](signin|paid|bought|join|token)=/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone)
+if (location.hash !== '#home' && (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /[?&](signin|paid|bought|join|token)=/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone))
   location.replace('app.html' + location.search + location.hash);
 </script>
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
@@ -24,11 +24,13 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
   body { margin: 0; font: 16px/1.55 Arial, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); background: var(--panel); }
   header, .hero { background: linear-gradient(162deg, #072a56 0%, #061e42 52%, #04162f 100%); color: #fff; }
   header { padding: 10px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  header .brand { font-weight: 800; margin-right: auto; }
+  header { justify-content: flex-end; }
   header a { color: #fff; text-decoration: none; font-size: 14px; }
   .hero { padding: 34px 18px 40px; text-align: center; }
   h1, h2, h3 { letter-spacing: -.025em; }
   h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0 auto 12px; max-width: 18em; }
+  h1.name { font-size: clamp(46px, 13vw, 92px); line-height: 1.05; margin-bottom: 10px; }
+  .hero p.strap { font-size: clamp(19px, 3.4vw, 26px); font-weight: 700; color: #fff; margin-bottom: 10px; }
   .hero p { margin: 0 auto 22px; max-width: 34em; color: #dbe5f5; }
   .btn { display: inline-block; background: var(--band); color: #fff; border: 1px solid var(--band); border-radius: 8px; padding: 10px 18px; font: 600 15px/1.2 inherit; text-decoration: none; cursor: pointer; }
   .hero .btn, header .btn { background: #fff; color: var(--band); border-color: #fff; }
@@ -58,13 +60,13 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
 </head>
 <body>
 <header>
-  <span class="brand">LingOnline</span>
   <a href="#try">Try it</a><a href="#plans">Plans</a><a href="about.html">About</a>
   <a class="btn" href="app.html">Open the studio</a>
 </header>
 <div class="hero">
-  <h1>Linguistics tools, and practice that marks itself</h1>
-  <p>Draw syntax trees, set out glossed examples, transcribe in IPA, and practise syntax, phonetics, phonology and semantics. It is all free, with no account.</p>
+  <h1 class="name">LingOnline</h1>
+  <p class="strap">Linguistics tools, and practice that marks itself</p>
+  <p>Draw syntax trees, set out glossed examples, transcribe in IPA, and practise syntax, phonetics, phonology and semantics.</p>
   <a class="btn" href="app.html">Open the studio</a> <a class="btn" href="app.html#teach">Teaching</a>
 </div>
 <main>
@@ -107,6 +109,6 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
   <footer><a href="about.html">About</a> · <a href="privacy.html">What is stored</a></footer>
 </main>
 <script src="analytics.js?v=3"></script>
-<script src="landing.js?v=1"></script>
+<script src="landing.js?v=2"></script>
 </body>
 </html>

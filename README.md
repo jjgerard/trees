@@ -11,7 +11,7 @@ It counts visits anonymously (how many, and from which country) with a cookie-fr
 - **Build it.** The **Parts** shelf holds XP, X′, X⁰, a triangle phrase, words, labels and a row of category chips
   (X, C, T, v, V, D, N, P, A, Adv, or type your own). Drag a piece just under another to hang it there, or just above a
   top node to make it the parent. Drag a node away to pull it off. Drop a category chip on a node to rename it (keeping its
-  level). Drag a piece back onto the shelf to put it away. **Nudge** mode makes dragging only slide a node, for fine spacing.
+  level). Drag a piece back onto the shelf to put it away.
 - **Or paste it.** The **{ } LaTeX / text** button shows a text box: paste a labelled bracketing
   (`[S [NP [N Pat]] [VP [V sleeps]]]`) or LaTeX (`\Tree [.S ...]`, qtree or forest) and the tree appears. The box follows
   whatever you do on the drawing, and can be switched between brackets, qtree, forest and TikZ.
@@ -72,7 +72,7 @@ The engines are plain modules with no page code: `marking.js` (trees), `rules.js
 
 Press **?** (or the **Keys** button) for the full list. The main ones: arrows walk the tree; **Tab** / **F1** add a
 daughter, **Shift+Tab** / **F2** a mother, **Enter** a sister; **Delete** removes; **R** retypes; **T** triangle;
-**A** movement arrow; **Alt+arrows** nudge; **Ctrl+Z** undoes.
+**A** movement arrow; **Alt+arrows** move a node slightly; **Ctrl+Z** undoes.
 
 ## Getting it out
 
