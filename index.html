@@ -72,6 +72,10 @@ if (location.hash !== '#home' && (location.hash.length > 1 && !/^#(try|plans|pho
   .card { border-top: 5px solid var(--c, var(--line)); }
   .card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(4,22,47,.13); }
   .icon { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; background: var(--c); color: #fff; font: 700 27px "Times New Roman", Times, serif; }
+  /* the whole card opens its link: the button's click area is stretched over the card (so the button must not move) */
+  .card { position: relative; }
+  .card a.btn::after { content: ""; position: absolute; inset: -5px 0 0; border-radius: 12px; }
+  .card a.btn:hover { transform: none; }
   #plans .cards .card:nth-child(1) { --c: #1f9d72; } #plans .cards .card:nth-child(2) { --c: #5b6ee1; }
   #plans .cards .card:nth-child(3) { --c: #e0527a; } #plans .cards .card:nth-child(4) { --c: #d98a0b; }
 </style>
@@ -107,17 +111,10 @@ if (location.hash !== '#home' && (location.hash.length > 1 && !/^#(try|plans|pho
   <section id="plans">
     <h2>Plans</h2>
     <p>Everything is free except <b>picture → tree/gloss/IPA</b>: take a picture of a hand-drawn tree, a gloss or a transcription and get it back ready to edit. It costs us money to run, so it is the one thing paid for.</p>
-    <p id="not-yet"><b>Paid plans are not on sale yet.</b></p>
     <div class="cards">
       <div class="card"><h3>Free</h3><p class="price">£0, no account</p><ul><li>Trees, glosses and IPA</li><li>Practice and teaching, with automatic marking</li><li>No picture → tree/gloss/IPA</li></ul><a class="btn quiet" href="app.html">Start now</a></div>
-      <div class="card"><h3>For yourself</h3><p>Picture → tree/gloss/IPA, paid monthly. Cancel at any time.</p><ul>
-        <li>30 photos: <span class="price" data-price="low">£2.50 a month</span></li>
-        <li>150 photos: <span class="price" data-price="medium">£6 a month</span></li>
-        <li>400 photos: <span class="price" data-price="high">£15 a month</span></li></ul><a class="btn account" href="app.html?account=1" hidden>Sign in to choose</a></div>
-      <div class="card"><h3>Pay per photo</h3><p>No subscription.</p><p class="price" data-price="pack">25 photos for £3</p><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
-      <div class="card"><h3>Class photo licence</h3><p>Picture → tree/gloss/IPA for a class. One payment for a six-month semester; your students pay nothing.</p><ul>
-        <li>30 students, 300 photos: <span class="price" data-price="class30">£15</span></li>
-        <li>60 students, 600 photos: <span class="price" data-price="class60">£30</span></li></ul><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
+      <div class="card"><h3>Pay per photo</h3><p>No subscription.</p><p class="price" data-price="pack">25 photos for £3</p><p id="not-yet">Coming soon.</p><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
+      <div class="card"><h3>Subscription plans</h3><p class="price">Coming soon</p><p>For picture → tree/gloss/IPA, for yourself or a class.</p><a class="btn quiet" href="https://julianagerard.com/contact.html">Contact me for a demo</a></div>
     </div>
   </section>
 
@@ -128,6 +125,6 @@ if (location.hash !== '#home' && (location.hash.length > 1 && !/^#(try|plans|pho
   <footer><a href="about.html">About</a> · <a href="privacy.html">What is stored</a></footer>
 </main>
 <script src="analytics.js?v=3"></script>
-<script src="landing.js?v=2"></script>
+<script src="landing.js?v=4"></script>
 </body>
 </html>
