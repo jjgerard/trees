@@ -2,7 +2,8 @@
 // accounts are switched on, so until then the site is as it was: no button, nothing extra sent.
 const TS = window.TreeStudio, API = TS.PHOTO_ENDPOINT, TOKEN = 'trees-studio-session', VERIFIER = 'trees-studio-signin';
 const NAMES = { microsoft: 'Microsoft', google: 'Google' };
-const PLANS = { instructor: 'Instructor licence', low: 'Low use', medium: 'Medium use', high: 'High use' };
+const PLANS = { class30: 'Instructor licence, small class', class60: 'Instructor licence, big class', low: 'Low use', medium: 'Medium use', high: 'High use' };
+const teaches = plan => String(plan).startsWith('class');
 const money = p => new Intl.NumberFormat(undefined, { style: 'currency', currency: p.currency }).format(Number(p.price));
 let config = null, me = null, token = null;
 try { token = localStorage.getItem(TOKEN); } catch (e) { /* storage blocked */ }
@@ -75,27 +76,27 @@ function draw(note = '') {
     if (me.teacher) el('p', {}, dialog, `The photo features are included through ${me.teacher}’s licence. You pay nothing.`);
     if (me.free) el('p', {}, dialog, 'You have an instructor licence, free of charge.');
     else if (me.renews) {
-      el('p', {}, dialog, `You have ${me.plan === 'instructor' ? 'an instructor licence' : `the ${PLANS[me.plan].toLowerCase()} plan`}.` + (date ? ` It renews on ${date}.` : ''));
+      el('p', {}, dialog, `You have ${teaches(me.plan) ? `an ${PLANS[me.plan].replace('I', 'i')}` : `the ${PLANS[me.plan].toLowerCase()} plan`}.` + (date ? ` It renews on ${date}.` : ''));
       act(row(), 'Cancel subscription', async () => {
-        if (!confirm(`Cancel? PayPal takes no more payments, and ${me.plan === 'instructor' ? 'you and your students keep' : 'you keep'} the photo features until what you have paid for runs out.`)) return draw();
+        if (!confirm(`Cancel? PayPal takes no more payments, and ${teaches(me.plan) ? 'you and your students keep' : 'you keep'} the photo features until what you have paid for runs out.`)) return draw();
         await call('/cancel', {}); await refresh(); draw('Your subscription is cancelled.');
       });
     } else if (me.plan || !me.teacher) {
-      el('p', {}, dialog, me.plan ? `Cancelled. ${me.plan === 'instructor' ? 'You and your students have' : 'You have'} the photo features until ${date}.`
+      el('p', {}, dialog, me.plan ? `Cancelled. ${teaches(me.plan) ? 'You and your students have' : 'You have'} the photo features until ${date}.`
         : 'No subscription yet. Students: use your instructor’s link, or enter the code from it.');
       if (!me.plan) codeForm();
       const offer = (kind, label) => act(row(), label, async () => { location.href = (await call('/checkout', { plan: kind })).url; }, 'strong');
-      const flat = config.plans.filter(p => p.kind !== 'instructor'), teaching = config.plans.find(p => p.kind === 'instructor');
+      const flat = config.plans.filter(p => !teaches(p.kind)), teaching = config.plans.filter(p => teaches(p.kind));
       if (flat.length) {
         el('h3', {}, dialog, 'Monthly, for yourself');
         for (const p of flat) offer(p.kind, `${PLANS[p.kind]}: ${p.photos} photos a month${p.price ? ', ' + p.price : ''}`);
       }
-      if (teaching) {
-        el('h3', {}, dialog, 'For teaching');
-        el('p', {}, dialog, 'You, and your students free of charge.');
-        offer('instructor', 'Buy an instructor licence' + (teaching.price ? ': ' + teaching.price : ''));
+      if (teaching.length) {
+        el('h3', {}, dialog, 'For teaching, by semester');
+        el('p', {}, dialog, 'You, and your students free of charge. The class shares the photos.');
+        for (const p of teaching) offer(p.kind, `${p.seats} students, ${p.photos} photos a semester${p.price ? ', ' + p.price : ''}`);
       }
-      el('p', { className: 'muted' }, dialog, 'PayPal takes payment until you cancel, which you can do here at any time.');
+      el('p', { className: 'muted' }, dialog, 'PayPal takes payment until you cancel, which you can do here at any time. A semester is charged as six months.');
     }
     if (me.class) classPanel(me.class, act, row);
     if (me.left !== null && me.left !== undefined) el('p', {}, dialog, `${me.left} of this month’s photos left.`);
@@ -129,7 +130,7 @@ function codeForm() {
 function classPanel(c, act, row) {
   const link = `${location.origin}${location.pathname}?join=${c.code}`;
   el('h3', {}, dialog, 'Your students');
-  el('p', {}, dialog, `Send them this link. They sign in and pay nothing. ${c.students} of ${c.seats} places used.`);
+  el('p', {}, dialog, `Send them this link. They sign in and pay nothing. ${c.students} of ${c.seats} places used, and ${c.left} of the class’s ${c.photos} photos left.`);
   const box = el('input', { type: 'text', id: 'account-link', readOnly: true, value: link }, dialog);
   box.onfocus = () => box.select();
   const r = row();

@@ -19,16 +19,22 @@ export async function userOf(req, env) {
   return one(env, 'SELECT u.id, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha(token), Date.now());
 }
 
-// The plans. An instructor's licence also lets in the students who use the instructor's link, for as long as it lasts.
+// The plans. There are two sizes of instructor's licence, each with its own number of students and of photos a semester shared
+// by the whole class. An instructor's licence also lets in the students who use the instructor's link, for as long as it lasts.
 // The individual plans are flat rates for one person, a number of photos a month. Anyone may instead (or as well) pay
-// per photo, in bundles bought once. A place on the free list counts as an instructor's licence.
+// per photo, in bundles bought once. A place on the free list counts as the larger licence.
 const TIERS = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
-const planIds = env => ({ instructor: env.PAYPAL_PLAN_INSTRUCTOR, ...Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, env['PAYPAL_PLAN_' + v]])) });
+const CLASSES = { class30: ['30', 30, 300], class60: ['60', 60, 600] };                  // setting suffix, students, photos a semester
+export const isClass = plan => Object.hasOwn(CLASSES, plan || '');
+const classSize = (env, plan) => { const [n, seats, photos] = CLASSES[plan];
+  return { seats: Number(env['SEATS_CLASS' + n]) || seats, photos: Number(env['PHOTOS_CLASS' + n]) || photos }; };
+const planIds = env => ({ class30: env.PAYPAL_PLAN_CLASS30, class60: env.PAYPAL_PLAN_CLASS60, ...Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, env['PAYPAL_PLAN_' + v]])) });
 const allowance = (env, plan) => Number(env['PHOTOS_' + TIERS[plan]]) || { low: 20, medium: 100, high: 500 }[plan];
 export const plans = env => Object.entries(planIds(env)).filter(([, id]) => id).map(([kind]) => ({
-  kind, price: (kind === 'instructor' ? env.PRICE_INSTRUCTOR : env['PRICE_' + TIERS[kind]]) || '', photos: TIERS[kind] ? allowance(env, kind) : null }));
+  kind, price: env['PRICE_' + (TIERS[kind] || kind.toUpperCase())] || '',
+  ...(isClass(kind) ? classSize(env, kind) : { photos: allowance(env, kind) }) }));
 export const pack = env => (/^\d+(\.\d\d)?$/.test(env.PACK_PRICE || '') ? { price: env.PACK_PRICE, currency: env.PACK_CURRENCY || 'GBP', photos: Number(env.PACK_PHOTOS) || 10 } : null);
-// -> { subscribed (may read photos), plan (their own: 'instructor', a tier or null), free, renews, until, subscription, teacher, credits }
+// -> { subscribed (may read photos), plan (their own: 'class30', 'class60', a tier or null), free, renews, until, subscription, teacher, credits }
 async function licence(env, user) {
   // people let in without paying: listed by account id (shown in their account window), or by an email the provider vouches for
   const list = (env.FREE_ACCOUNTS || '').toLowerCase().split(/[\s,]+/);
@@ -36,30 +42,36 @@ async function licence(env, user) {
   const subs = await all(env, 'SELECT id, plan, status, paid_until FROM subscriptions WHERE user_id = ?', user.id);
   // paying now, or cancelled with time already paid for still to run
   const running = subs.filter(s => s.status === 'ACTIVE' || (s.status === 'CANCELLED' && s.paid_until > Date.now()));
-  const rank = p => ['low', 'medium', 'high', 'instructor'].indexOf(p);
+  const rank = p => ['low', 'medium', 'high', 'class30', 'class60'].indexOf(p);
   running.sort((a, b) => rank(b.plan) - rank(a.plan) || (b.status === 'ACTIVE') - (a.status === 'ACTIVE'));
   const live = running[0];
-  return { plan: free ? 'instructor' : live?.plan || null, free, renews: running.some(s => s.status === 'ACTIVE'), until: live?.paid_until || null, subscription: live?.id || null };
+  return { plan: free ? 'class60' : live?.plan || null, free, renews: running.some(s => s.status === 'ACTIVE'), until: live?.paid_until || null, subscription: live?.id || null };
 }
 
 export async function standing(env, user) {
   const own = await licence(env, user);
   let teacher = null;
-  if (own.plan !== 'instructor') {
-    const t = await one(env, 'SELECT u.id, u.email, u.verified FROM members m JOIN users u ON u.id = m.owner_id WHERE m.user_id = ?', user.id);
-    if (t && (await licence(env, t)).plan === 'instructor') teacher = t.email;
-  }
+  if (!isClass(own.plan)) teacher = (await teacherOf(env, user))?.email || null;
   const { credits } = await one(env, 'SELECT credits FROM users WHERE id = ?', user.id);
   return { ...own, subscribed: !!own.plan || !!teacher || credits > 0, teacher, credits };
 }
 
-const seats = env => Number(env.CLASS_SEATS) || 100;
+// the instructor whose class this person is in, if that licence is still running
+async function teacherOf(env, user) {
+  const t = await one(env, 'SELECT u.id, u.email, u.verified FROM members m JOIN users u ON u.id = m.owner_id WHERE m.user_id = ?', user.id);
+  const l = t && await licence(env, t);
+  return l && isClass(l.plan) ? { ...t, licence: l } : null;
+}
+// The photos a class shares: a fresh lot each time the licence is renewed (each half of the calendar year for a free one).
+const poolOf = (env, owner, l) => ({ owner, limit: classSize(env, l.plan).photos,
+  period: 'class:' + (l.free ? thisMonth().slice(0, 4) + (new Date().getUTCMonth() < 6 ? '-first' : '-second') : l.until ? new Date(l.until).toISOString().slice(0, 10) : 'new') });
 const inviteCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
-async function classOf(env, user) {
+async function classOf(env, user, l) {
   await run(env, 'INSERT OR IGNORE INTO classes (owner_id, code) VALUES (?, ?)', user.id, inviteCode());
   const { code } = await one(env, 'SELECT code FROM classes WHERE owner_id = ?', user.id);
   const { n } = await one(env, 'SELECT COUNT(*) AS n FROM members WHERE owner_id = ?', user.id);
-  return { code, students: n, seats: seats(env) };
+  const pool = poolOf(env, user, l);
+  return { code, students: n, seats: classSize(env, l.plan).seats, photos: pool.limit, left: Math.max(0, pool.limit - await used(env, user, pool.period)) };
 }
 
 const thisDay = () => new Date().toISOString().slice(0, 10), thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -75,18 +87,26 @@ async function take(env, user, period, limit) {
 // Takes one photo from whatever the person has: their plan's allowance first, then a photo they have paid for.
 // -> { refund } to give it back if the photo could not be read, or { error, status }
 export async function takePhoto(env, user, now) {
-  // licences and classes are limited by the day, the flat rates by the calendar month
-  const period = now.plan === 'instructor' || now.teacher ? thisDay() : now.plan ? thisMonth() : null;   // a class place costs them nothing, so it is used first
-  if (period) {
-    await run(env, 'DELETE FROM usage WHERE period < ?', thisMonth());
-    const limit = period.length > 7 ? Number(env.DAILY_PHOTOS) || 30 : allowance(env, now.plan);
-    if (await take(env, user, period, limit)) return { refund: () => run(env, 'UPDATE usage SET count = count - 1 WHERE user_id = ? AND period = ?', user.id, period) };
+  await run(env, "DELETE FROM usage WHERE period < ?", thisMonth());        // the classes' yearly counts sort after any date, so stay
+  const back = (owner, period) => run(env, 'UPDATE usage SET count = count - 1 WHERE user_id = ? AND period = ?', owner.id, period);
+  let why = 'You have no photos left.';
+  // a class place costs a student nothing, so it is used first: within their own day's limit and what the class has left
+  const own = isClass(now.plan), teacher = own ? null : await teacherOf(env, user);
+  if (own || teacher) {
+    const pool = poolOf(env, own ? user : teacher, own ? now : teacher.licence), day = thisDay();
+    if (!await take(env, user, day, Number(env.DAILY_PHOTOS) || 30)) why = 'You have reached today’s limit for photos. It resets at midnight UTC.';
+    else if (!await take(env, pool.owner, pool.period, pool.limit)) { await back(user, day); why = 'The class has used all its photos for this semester.'; }
+    else return { refund: async () => { await back(user, day); await back(pool.owner, pool.period); } };
+  }
+  if (now.plan && !own) {
+    const month = thisMonth();
+    if (await take(env, user, month, allowance(env, now.plan))) return { refund: () => back(user, month) };
+    why = 'You have used this month’s photos.';
   }
   if ((await run(env, 'UPDATE users SET credits = credits - 1 WHERE id = ? AND credits > 0', user.id)).meta.changes) {
     return { refund: () => run(env, 'UPDATE users SET credits = credits + 1 WHERE id = ?', user.id) };
   }
-  if (!period) return { status: 402, error: 'You have no photos left.' };
-  return { status: 402, error: period.length > 7 ? 'You have reached today’s limit for photos. It resets at midnight UTC.' : 'You have used this month’s photos.' };
+  return { status: 402, error: why };
 }
 
 // A bundle, once PayPal has the money: added once however many times we are told about it.
@@ -292,8 +312,8 @@ export async function accounts(path, req, env, json) {
       for (const s of await all(env, "SELECT id FROM subscriptions WHERE user_id = ? AND status IN ('APPROVAL_PENDING', 'APPROVED') ORDER BY updated DESC LIMIT 3", user.id)) await refresh(env, s.id);
       now = await standing(env, user);
     }
-    const left = now.plan && now.plan !== 'instructor' ? Math.max(0, allowance(env, now.plan) - await used(env, user, thisMonth())) : null;
-    return json({ email: user.email, id: user.id, ...now, left, class: now.plan === 'instructor' ? await classOf(env, user) : null });
+    const left = now.plan && !isClass(now.plan) ? Math.max(0, allowance(env, now.plan) - await used(env, user, thisMonth())) : null;
+    return json({ email: user.email, id: user.id, ...now, left, class: isClass(now.plan) ? await classOf(env, user, now) : null });
   }
 
   if (path === '/checkout' && req.method === 'POST') {
@@ -342,9 +362,10 @@ export async function accounts(path, req, env, json) {
     const teacher = c && await one(env, 'SELECT id, email, verified FROM users WHERE id = ?', c.owner_id);
     if (!teacher) return json({ error: 'That class link or code is not recognised. Ask your instructor for the current one.' }, 404);
     if (teacher.id === user.id) return json({ error: 'This is your own class link: send it to your students.' }, 400);
-    if ((await licence(env, teacher)).plan !== 'instructor') return json({ error: 'That licence has ended. Ask your instructor.' }, 403);
+    const theirs = await licence(env, teacher);
+    if (!isClass(theirs.plan)) return json({ error: 'That licence has ended. Ask your instructor.' }, 403);
     const { n } = await one(env, 'SELECT COUNT(*) AS n FROM members WHERE owner_id = ? AND user_id <> ?', teacher.id, user.id);
-    if (n >= seats(env)) return json({ error: 'That class is full. Ask your instructor.' }, 403);
+    if (n >= classSize(env, theirs.plan).seats) return json({ error: 'That class is full. Ask your instructor.' }, 403);
     await run(env, 'INSERT OR REPLACE INTO members (user_id, owner_id, joined) VALUES (?, ?, ?)', user.id, teacher.id, Date.now());
     return json({ ok: true, teacher: teacher.email });
   }

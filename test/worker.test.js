@@ -20,7 +20,7 @@ const jwt = claims => 'x.' + Buffer.from(JSON.stringify(claims)).toString('base6
 const hash = async s => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).toString('hex');
 function setup(extra = {}) {
   const paypal = { subs: new Map(), orders: new Map(), signature: 'SUCCESS', cancelled: [], captured: 0 }, idp = { claims: {} }, ai = { reply: '[NP [N cat]]' };
-  const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_INSTRUCTOR: 'P-1', PAYPAL_PLAN_LOW: 'P-2', PAYPAL_PLAN_MEDIUM: 'P-3', PHOTOS_LOW: '2', PACK_PRICE: '2.00', PACK_PHOTOS: '3',
+  const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_CLASS30: 'P-1', PAYPAL_PLAN_CLASS60: 'P-6', PAYPAL_PLAN_LOW: 'P-2', PAYPAL_PLAN_MEDIUM: 'P-3', PHOTOS_LOW: '2', PACK_PRICE: '2.00', PACK_PHOTOS: '3',
     GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's', MS_CLIENT_ID: 'm', MS_CLIENT_SECRET: 's', FREE_ACCOUNTS: 'free@uni.example', ...extra };
   globalThis.fetch = async (url, o = {}) => {
     const reply = (x, status = 200) => new Response(JSON.stringify(x), { status });
@@ -75,21 +75,21 @@ test('switched on: sign in, subscribe, read a photo, cancel', async () => {
   assert.equal((await s.photo()).status, 401);
   const token = await s.signIn();
   assert.equal((await s.photo(token)).status, 402);
-  const { url } = await s.call('/checkout', { body: { plan: 'instructor' }, token });
+  const { url } = await s.call('/checkout', { body: { plan: 'class30' }, token });
   assert.match(url, /approve\/I-1/);
   assert.equal((await s.call('/me', { token })).subscribed, false);          // not approved yet
   Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE', billing_info: { next_billing_time: soon() } });
   const me = await s.call('/me', { token });                                  // no webhook needed to come back
   assert.deepEqual([me.subscribed, me.renews, me.email], [true, true, 'kim@uni.example']);
   assert.equal((await s.photo(token)).status, 200);
-  const after = await s.call('/cancel', { body: { plan: 'instructor' }, token });
+  const after = await s.call('/cancel', { body: { plan: 'class30' }, token });
   assert.deepEqual([after.subscribed, after.renews], [true, false]);          // paid time still runs
   assert.deepEqual(s.paypal.cancelled, ['I-1']);
 });
 
 test('a webhook is believed only with PayPal’s signature; a suspended subscription loses access', async () => {
   const s = setup(), token = await s.signIn();
-  await s.call('/checkout', { body: { plan: 'instructor' }, token });
+  await s.call('/checkout', { body: { plan: 'class30' }, token });
   Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE' });
   await s.webhook('I-1');
   assert.equal((await s.photo(token)).status, 200);
@@ -123,10 +123,10 @@ test('listed people get in free, but not on an email Microsoft merely repeats', 
 test('signing out and deleting an account; other sites are refused', async () => {
   const s = setup(), token = await s.signIn();
   assert.equal((await s.call('/me', { token, headers: { Origin: 'https://evil.example' } })).status, 403);
-  await s.call('/checkout', { body: { plan: 'instructor' }, token });
+  await s.call('/checkout', { body: { plan: 'class30' }, token });
   s.paypal.subs.get('I-1').status = 'ACTIVE';
   await s.call('/me', { token });
-  await s.call('/delete', { body: { plan: 'instructor' }, token });
+  await s.call('/delete', { body: { plan: 'class30' }, token });
   assert.deepEqual(s.paypal.cancelled, ['I-1']);
   assert.equal((await s.call('/me', { token })).status, 401);
 });
@@ -150,7 +150,7 @@ test('by email: offered only when sending is set up; one code a minute and five 
 });
 
 test('an instructor’s licence covers the students who use their link, up to the limit, while it lasts', async () => {
-  const s = setup({ CLASS_SEATS: '1', DAILY_PHOTOS: '2' });
+  const s = setup({ SEATS_CLASS60: '1', DAILY_PHOTOS: '2' });
   const teacher = await s.signIn({ claims: { sub: 't', email: 'free@uni.example' } });
   const student = await s.signIn({ claims: { sub: 's1', email: 's1@uni.example' } });
   const second = await s.signIn({ claims: { sub: 's2', email: 's2@uni.example' } });
@@ -181,7 +181,7 @@ test('a flat rate is for that person only', async () => {
   assert.deepEqual([me.subscribed, me.plan, me.class], [true, 'low', null]);
   assert.equal((await s.photo(researcher)).status, 200);
   assert.equal((await s.photo(student)).status, 402);
-  assert.equal((await s.call('/checkout', { token: researcher, body: { plan: 'instructor' } })).status, 409);
+  assert.equal((await s.call('/checkout', { token: researcher, body: { plan: 'class30' } })).status, 409);
 });
 
 test('a flat rate gives so many photos a month, then bought ones are used; failures are not counted', async () => {
@@ -220,4 +220,23 @@ test('a student who has a plan of their own still uses the free class place firs
   await s.call('/join', { token: student, body: { code } });
   assert.equal((await s.photo(student)).status, 200);
   assert.equal((await s.call('/me', { token: student })).left, 2);
+});
+
+test('the two licences differ in places and in the photos the class shares', async () => {
+  const s = setup({ SEATS_CLASS30: '1', PHOTOS_CLASS30: '2', PHOTOS_CLASS60: '50', PRICE_CLASS60: '£30 a semester' });
+  assert.deepEqual((await s.call('/config')).plans.filter(p => p.seats).map(p => [p.kind, p.seats, p.photos]), [['class30', 1, 2], ['class60', 60, 50]]);
+  const teacher = await s.signIn(), kim = await s.signIn({ claims: { sub: 'kim', email: 'kim@uni.example' } });
+  await s.call('/checkout', { token: teacher, body: { plan: 'class30' } });
+  Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE', billing_info: { next_billing_time: soon() } });
+  const first = (await s.call('/me', { token: teacher })).class;
+  assert.deepEqual([first.seats, first.photos, first.left], [1, 2, 2]);
+  await s.call('/join', { token: kim, body: { code: first.code } });
+  s.ai.reply = 'NOTREE';
+  assert.equal((await s.photo(kim)).status, 422);                             // a failure costs the class nothing
+  s.ai.reply = '[NP [N cat]]';
+  assert.equal((await s.photo(kim)).status, 200);
+  assert.equal((await s.photo(teacher)).status, 200);                         // the instructor draws on the same photos
+  const spent = await s.photo(kim);
+  assert.equal(spent.status, 402);
+  assert.equal((await s.call('/me', { token: teacher })).class.left, 0);
 });
