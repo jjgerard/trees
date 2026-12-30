@@ -69,7 +69,7 @@ function draw(note = '') {
   if (!me) {
     el('p', {}, dialog, !config.paid || (teaching() && !held()) ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
       : 'Picture → tree/gloss/IPA is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
-    if (config.paid && !teaching() && !config.plans.length && !config.pack) el('p', {}, dialog, 'Paid plans are not on sale yet.');
+    comingSoon();
     const r = row();
     for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
     if (config.providers.includes('email')) emailForm(config.providers.length > 1);
@@ -124,6 +124,7 @@ function draw(note = '') {
       }
       licences();
     }
+    if (!me.subscribed) comingSoon();
     if (me.class) classPanel(me.class, act, row);
     if (me.left !== null && me.left !== undefined) el('p', {}, dialog, `${me.left} of this month’s photos left.`);
     if (config.pack && !me.free && !me.teacher) {
@@ -142,6 +143,12 @@ function draw(note = '') {
   const foot = el('p', { className: 'muted' }, dialog);
   el('a', { href: 'privacy.html', target: '_blank' }, foot, 'What is stored');
   act(row(), 'Close', async () => dialog.close());
+}
+// shown while there is nothing on sale
+function comingSoon() {
+  if (teaching() || !config.paid || config.plans.length || config.pack) return;
+  const p = el('p', {}, dialog, 'Paid plans for picture → tree/gloss/IPA are coming soon. ');
+  el('a', { href: 'https://julianagerard.com/contact.html', target: '_blank', rel: 'noopener' }, p, 'Contact me for a demo');
 }
 function codeForm() {
   const form = el('form', { id: 'account-join' }, dialog);

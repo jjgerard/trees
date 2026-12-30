@@ -1,4 +1,4 @@
-// The landing page: a small live tree to try, and the plans as the server currently has them.
+// The landing page: a small live tree to try.
 (() => {
   const SVG = 'http://www.w3.org/2000/svg', input = document.getElementById('brackets'), out = document.getElementById('drawing');
 
@@ -46,17 +46,4 @@
   }
   input.addEventListener('input', draw);
   draw();
-
-  // once accounts are switched on, show the server's own prices and the way to sign in
-  fetch('https://trees-photo.tree-studio.workers.dev/config').then(r => r.json()).then(config => {
-    if (!config?.paid || !(config.plans.length || config.pack)) return;       // nothing on sale yet
-    document.getElementById('not-yet').hidden = true;
-    for (const a of document.querySelectorAll('.account')) a.hidden = false;
-    const money = p => new Intl.NumberFormat('en-GB', { style: 'currency', currency: p.currency }).format(Number(p.price));
-    for (const p of config.plans) {
-      const e = document.querySelector(`[data-price="${p.kind}"]`), price = p.amount ? money(p.amount) : p.price;
-      if (e && price) e.textContent = price;
-    }
-    if (config.pack) document.querySelector('[data-price="pack"]').textContent = `${config.pack.photos} photos for ${money(config.pack)}`;
-  }).catch(() => {});
 })();
