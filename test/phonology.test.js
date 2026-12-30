@@ -4,7 +4,8 @@ import { SEGMENTS, FEATURES, segment, featuresOf, classOf, describeClass, unsegm
 import { parseRule, parseRules, derive, check, checkParadigm, derivationTex } from '../rules.js';
 import { parseData, analyse, checkAllophony } from '../phonemics.js';
 import { ONSETS, syllabify, transcribe, assignStress, checkSyllables, checkStress } from '../prosody.js';
-import { SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from '../phon-problems.js';
+import { associate, checkTone, checkLines, write, syllablesOf } from '../tone.js';
+import { LINE_PROBLEMS, TONE_PROBLEMS, SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from '../phon-problems.js';
 
 const run = (rule, word) => derive(word, [parseRule(rule)]).surface;
 
@@ -164,4 +165,32 @@ test('the syllable problems can be read', () => {
 
 test('a rule can mention syllable edges, the end of a word included', () => {
   assert.equal(derive('at.ta.at', parseRules('t -> ʔ / _ .').rules).surface, 'aʔtaaʔ');
+});
+
+test('tones link one to one, then spread or crowd', () => {
+  assert.deepEqual(associate(3, 'H L', {}).links, [[0], [1], [1]]);
+  assert.deepEqual(associate(2, 'L H L', {}).links, [[0], [1, 2]]);
+  assert.deepEqual(associate(3, 'L H', { direction: 'left' }).links, [[0], [0], [1]]);
+  const a = associate(3, 'H', { extraSyllables: 'default' });
+  assert.deepEqual(a.surface, ['H', 'L', 'L']);
+  assert.deepEqual(associate(1, 'H L', { extraTones: 'drop' }).floating, [1]);
+  assert.equal(write(syllablesOf('mata'), ['H', 'HL']), 'm\u00e1t\u00e2');
+  assert.throws(() => associate(1, 'X'), /H, M and L/);
+});
+
+test('every tone problem is solved by its key and not by the settings it starts with', () => {
+  for (const p of TONE_PROBLEMS) {
+    const r = checkTone(p.data, p.key);
+    assert.ok(r.pass, `${p.id}: ${r.rows.filter(x => !x.ok).map(x => `${x.melody} ${x.expected} gave ${x.predicted}`).join(', ')}`);
+    if (Object.keys(p.key).length) assert.ok(!checkTone(p.data, {}).pass, p.id);
+  }
+});
+
+test('drawn lines are compared as a set', () => {
+  for (const p of LINE_PROBLEMS) {
+    const n = syllablesOf(p.word).length;
+    const lines = associate(n, p.melody, p.config).links.flatMap((l, s) => l.map(t => [t, s])).reverse();
+    assert.ok(checkLines(n, p.melody, p.config, lines).pass, p.id);
+    assert.equal(checkLines(n, p.melody, p.config, lines.slice(1)).missing, 1);
+  }
 });

@@ -10,6 +10,8 @@ export const PHON_SKILLS = {
   'paradigms': { name: 'Underlying forms', blurb: 'Work out one underlying form for each morpheme from a paradigm, and the rules that give every form.' },
   'syllables': { name: 'Syllabification', blurb: 'Divide words into syllables by the onsets a language allows.' },
   'stress': { name: 'Stress rules', blurb: 'Find the rule that puts stress where the data have it.' },
+  'association': { name: 'Association lines', blurb: 'Link a tone melody to syllables by the principles of a language.' },
+  'tone': { name: 'Tone patterns', blurb: 'Work out how a language links tones to syllables.' },
 };
 
 export const SYLLABLE_PROBLEMS = [
@@ -108,3 +110,31 @@ export const CLASS_DRILLS = [
 ];
 
 export const SYMBOL_DRILLS = ['ʃ', 'ð', 'ŋ', 't͡ʃ', 'ʒ', 'θ', 'ʔ', 'ɹ', 'ɣ', 'ɲ', 'ɪ', 'ʊ', 'ɛ', 'æ', 'ʌ', 'ø'];
+
+// Draw the lines: the principles are stated, the student links the tones.
+export const LINE_PROBLEMS = [
+  { id: 'l1', skill: 'association', title: 'Lines 1: more syllables than tones', word: 'mataka', melody: 'H L', config: {},
+    note: 'Link one to one from the left. A syllable left over shares the last tone.' },
+  { id: 'l2', skill: 'association', title: 'Lines 2: more tones than syllables', word: 'mata', melody: 'L H L', config: {},
+    note: 'Link one to one from the left. A tone left over joins the last syllable.' },
+  { id: 'l3', skill: 'association', title: 'Lines 3: from the right', word: 'pamitaku', melody: 'L H', config: { direction: 'left' },
+    note: 'Link one to one from the right, going left. Syllables left over share the last tone linked.' },
+  { id: 'l4', skill: 'association', title: 'Lines 4: a default tone', word: 'sonami', melody: 'H', config: { extraSyllables: 'default' },
+    note: 'Link one to one from the left. No spreading: a syllable with no tone is pronounced low, but has no line.' },
+];
+
+// Find the principles: each word has its underlying melody and its surface tones (á high, à low, â falling, ǎ rising).
+export const TONE_PROBLEMS = [
+  { id: 'n1', skill: 'tone', title: 'Tone 1',
+    data: [['mata', 'H', 'mátá'], ['ma', 'H L', 'mâ'], ['mata', 'H L', 'mátà'], ['mataka', 'H L', 'mátàkà'], ['ma', 'L H', 'mǎ'], ['mataka', 'L H', 'màtáká']],
+    key: {} },
+  { id: 'n2', skill: 'tone', title: 'Tone 2',
+    data: [['su', 'H L', 'sû'], ['suli', 'H L', 'súlì'], ['sulimo', 'H L', 'súlímò'], ['sulimo', 'L H', 'sùlìmó'], ['suli', 'L H', 'sùlí']],
+    key: { direction: 'left' } },
+  { id: 'n3', skill: 'tone', title: 'Tone 3',
+    data: [['pa', 'H L', 'pá'], ['pataka', 'H', 'pátàkà'], ['pataka', 'L H', 'pàtákà'], ['pata', 'H L', 'pátà'], ['po', 'L H', 'pò']],
+    key: { extraTones: 'drop', extraSyllables: 'default' } },
+  { id: 'n4', skill: 'tone', title: 'Tone 4: two words’ tones meet',
+    data: [['bona', 'H + H', 'bónà'], ['bonaki', 'H + H', 'bónàkì'], ['bona', 'L + H', 'bòná'], ['bona', 'H + L', 'bónà'], ['bonaki', 'L + H', 'bònákí']],
+    key: { adjacent: 'lower' } },
+];

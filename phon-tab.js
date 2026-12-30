@@ -5,7 +5,8 @@ import { CONSONANTS, PLACES, MANNERS, VOWELS, HEIGHTS, BACKNESS, FEATURES, SEGME
 import { parseRules, parseSpec, derive, check, checkParadigm, morpheme, surfaceOf, derivationTex } from './rules.js?v=1';
 import { parseData, inventory, analyse, checkAllophony } from './phonemics.js?v=1';
 import { ONSETS, STRESS_RULES, STRESS_DEFAULT, syllabify, assignStress, transcribe, isHeavy, checkSyllables, checkStress } from './prosody.js?v=1';
-import { PHON_SKILLS, SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
+import { TONE_DEFAULT, TONE_CHOICES, associate, parseMelody, syllablesOf, write, checkTone, checkLines } from './tone.js?v=1';
+import { PHON_SKILLS, LINE_PROBLEMS, TONE_PROBLEMS, SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
 import { record, standing, emptyLedger, localStore } from './ledger.js?v=4';
 
 const TS = window.TreeStudio;
@@ -26,6 +27,7 @@ let S = {
   rules: 'Palatalization: s → ʃ / _ i', forms: 'sika > ʃika\nsapa > sapa\nmasi',
   drafts: {}, problem: null,
   words: 'amiːkus fakilis maɡister', onsets: { ...ONSETS.english }, stress: { ...STRESS_DEFAULT, rule: 'latin' }, syllabifyFirst: false,
+  tones: 'mataka : H L\nma : L H', tone: { ...TONE_DEFAULT },
 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) { /* ignore */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
@@ -411,6 +413,119 @@ function stressProblem(root, p) {
   root.append(out);
 }
 
+// ---------------------------------------------------------------- tone
+
+// Tones above, syllables below, lines between. With `onPick`, the tones and syllables can be clicked to draw lines.
+function drawTiers(syllables, tones, lines, { dashed = [], floating = [], picked = -1, onTone, onSyllable } = {}) {
+  const gap = 74, svg = document.createElementNS(SVG, 'svg');
+  const width = Math.max(syllables.length, tones.length) * gap + 20;
+  const x = (i, n) => 10 + gap * (i + 0.5) + (width - 20 - gap * n) / 2;
+  const font = { 'text-anchor': 'middle', 'font-family': "'Charis SIL', 'Doulos SIL', 'Times New Roman', serif", fill: '#111' };
+  for (const [t, s] of lines) node(svg, 'line', { x1: x(t, tones.length), y1: 36, x2: x(s, syllables.length), y2: 92, stroke: '#111', 'stroke-width': 1.4, ...(dashed.includes(s) ? { 'stroke-dasharray': '4 3' } : {}) });
+  const button = (cx, cy, onClick, label, on) => {
+    const g = node(svg, 'g', onClick ? { role: 'button', tabindex: 0, 'aria-label': label, style: 'cursor:pointer' } : {});
+    if (onClick) {
+      node(g, 'rect', { x: cx - 24, y: cy - 22, width: 48, height: 32, rx: 7, fill: on ? '#dbe7ff' : 'transparent', stroke: on ? '#082f6c' : '#c5cfe0' });
+      g.addEventListener('click', onClick);
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } });
+    }
+    return g;
+  };
+  tones.forEach((tone, i) => {
+    const cx = x(i, tones.length), g = button(cx, 28, onTone && (() => onTone(i)), `tone ${i + 1}, ${tone}`, picked === i);
+    node(g, 'text', { ...font, x: cx, y: 28, 'font-size': 20 }, tone);
+    if (floating.includes(i)) node(g, 'circle', { cx, cy: 22, r: 14, fill: 'none', stroke: '#111' });
+  });
+  syllables.forEach((s, i) => {
+    const cx = x(i, syllables.length), g = button(cx, 112, onSyllable && (() => onSyllable(i)), `syllable ${i + 1}`, false);
+    node(g, 'text', { ...font, x: cx, y: 112, 'font-size': 20 }, 'σ');
+    node(svg, 'line', { x1: cx, y1: 124, x2: cx, y2: 136, stroke: '#999' });
+    node(svg, 'text', { ...font, x: cx, y: 155, 'font-size': 19 }, [...s.onset, ...s.nucleus, ...s.coda].map(t => t.base + t.marks).join(''));
+  });
+  for (const [k, v] of Object.entries({ xmlns: SVG, width, height: 168, viewBox: `0 0 ${width} 168` })) svg.setAttribute(k, v);
+  return svg;
+}
+
+function toneControls(parent, config, changed) {
+  const row = el('div', { className: 'p-row' }, parent);
+  for (const [key, [label, options]] of Object.entries(TONE_CHOICES)) select(row, label, options, config[key], v => { config[key] = v; changed(); });
+}
+
+function tone(root) {
+  el('p', { className: 'muted' }, root, 'One word to a line, then a colon and its melody: mataka : H L. Vowels carry the tones.');
+  area(root, 'Words and melodies', S.tones, 3, v => { S.tones = v; draw(); });
+  toneControls(root, S.tone, () => { save(); draw(); });
+  const out = el('div', {}, root);
+  function draw() {
+    out.textContent = '';
+    for (const line of S.tones.split('\n').map(l => l.trim()).filter(Boolean)) {
+      try {
+        const [word, melody = ''] = line.split(':');
+        const syls = syllablesOf(word.trim()), a = associate(syls.length, melody, S.tone);
+        // a default tone is shown joined by a dashed line, at the end of the tier
+        const tones = [...a.tones], lines = a.links.flatMap((l, s) => l.map(t => [t, s])), dashed = [];
+        a.byDefault.forEach((is, s) => { if (is) { dashed.push(s); lines.push([tones.length, s]); tones.push(S.tone.defaultTone); } });
+        const svg = drawTiers(syls, tones, lines, { dashed, floating: a.floating });
+        el('h3', { className: 'ipa' }, out, `[${write(syls, a.surface)}]`);
+        el('div', { className: 'p-scroll p-draw' }, out).append(svg);
+        el('button', { type: 'button' }, out, 'Download SVG').onclick = () => TS.download(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }), 'tones.svg');
+      } catch (e) { errorsBox(out, [`${line}: ${e.message}`]); }
+    }
+    if (out.textContent) el('p', { className: 'muted' }, out, 'A circled tone is linked to nothing and is not heard. A dashed line marks a default tone.');
+  }
+  draw();
+}
+
+function lineProblem(root, p) {
+  const d = (S.drafts[p.id] ||= []);
+  const syls = syllablesOf(p.word), tones = parseMelody(p.melody);
+  el('h2', {}, root, p.title);
+  el('p', {}, root, p.note);
+  el('p', { className: 'muted' }, root, 'Click a tone, then a syllable, to draw a line. Do the same again to remove it.');
+  const board = el('div', { className: 'p-scroll p-draw' }, root), out = el('div');
+  let picked = -1;
+  const paint = focus => {
+    board.textContent = '';
+    board.append(drawTiers(syls, tones, d, {
+      picked,
+      onTone: i => { picked = picked === i ? -1 : i; paint(`tone ${i + 1}, ${tones[i]}`); },
+      onSyllable: s => {
+        if (picked < 0) { TS.toast('Click a tone first'); return; }
+        const at = d.findIndex(([t, x]) => t === picked && x === s);
+        if (at >= 0) d.splice(at, 1); else d.push([picked, s]);
+        save(); out.textContent = ''; paint(`syllable ${s + 1}`);
+      },
+    }));
+    if (focus) board.querySelector(`[aria-label="${focus}"]`)?.focus();
+  };
+  paint();
+  const row = el('div', { className: 'p-row' }, root);
+  el('button', { type: 'button', className: 'strong' }, row, 'Check').onclick = () => {
+    out.textContent = '';
+    const r = checkLines(syls.length, p.melody, p.config, d);
+    const say = [r.missing ? `${r.missing} line${r.missing === 1 ? ' is' : 's are'} missing.` : '', r.extra ? `${r.extra} line${r.extra === 1 ? ' does' : 's do'} not belong.` : ''].join(' ');
+    credit(p.id, p.skill, r.pass, out, r.pass ? `Right: [${write(syls, associate(syls.length, p.melody, p.config).surface)}].` : say);
+  };
+  el('button', { type: 'button' }, row, 'Clear the lines').onclick = () => { d.length = 0; picked = -1; save(); out.textContent = ''; paint(); };
+  root.append(out);
+}
+
+function toneProblem(root, p) {
+  const d = (S.drafts[p.id] ||= { ...TONE_DEFAULT });
+  el('h2', {}, root, p.title);
+  el('p', {}, root, 'An invented language: á is high, à low, â falling, ǎ rising. + joins the melodies of two parts of a word. Choose the principles that give every word.');
+  table(root, ['segments', 'melody', 'pronounced'], p.data.map(([w, m, s]) => [w, m, `[${s}]`]));
+  const out = el('div');
+  toneControls(root, d, () => { save(); out.textContent = ''; });
+  el('button', { type: 'button', className: 'strong' }, el('div', { className: 'p-row' }, root), 'Check').onclick = () => {
+    out.textContent = '';
+    const r = checkTone(p.data, d);
+    credit(p.id, p.skill, r.pass, out, r.pass ? 'Right: these principles give every word.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} words come out wrong.`);
+    table(out, ['melody', 'data', 'your principles give'], r.rows.map(x => [x.melody, x.expected, { cls: x.ok ? 'good' : 'bad', text: x.predicted }]));
+  };
+  root.append(out);
+}
+
 // ---------------------------------------------------------------- practice
 
 const count = skill => Math.min(standing(ledger, skill).count, NEED);
@@ -434,6 +549,8 @@ const PROBLEMS = [
   ...PARADIGMS,
   ...SYLLABLE_PROBLEMS,
   ...STRESS_PROBLEMS,
+  ...LINE_PROBLEMS,
+  ...TONE_PROBLEMS,
 ];
 
 function practice(root) {
@@ -450,6 +567,8 @@ function practice(root) {
   else if (p.skill === 'paradigms') paradigmProblem(root, p);
   else if (p.skill === 'syllables') syllableProblem(root, p);
   else if (p.skill === 'stress') stressProblem(root, p);
+  else if (p.skill === 'association') lineProblem(root, p);
+  else if (p.skill === 'tone') toneProblem(root, p);
   else derivationProblem(root, p);
 }
 
@@ -616,7 +735,7 @@ function paradigmProblem(root, p) {
 
 // ---------------------------------------------------------------- the page
 
-const SECTIONS = { sounds: ['Sounds', sounds], data: ['Phonemes', data], rules: ['Rules', rules], syllables: ['Syllables', syllables], practice: ['Practice', practice] };
+const SECTIONS = { sounds: ['Sounds', sounds], data: ['Phonemes', data], rules: ['Rules', rules], syllables: ['Syllables', syllables], tone: ['Tone', tone], practice: ['Practice', practice] };
 
 function render() {
   if (!SECTIONS[S.section]) S.section = 'sounds';

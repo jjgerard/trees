@@ -71,11 +71,13 @@ The checker is `marking.js` (no dependencies); `npm test` runs its tests.
 - **Rules.** Ordered rules (`A → B / C _ D`, features, `α` variables, `C0`, optional items) with a derivation table and LaTeX export.
 - **Syllables.** Syllable trees under a metrical grid, from the onsets you allow and a stress rule with settings
   (fixed position, weight, secondary stress). Download the drawing as SVG. Rules can also apply to syllabified forms.
-- **Practice.** Symbol and feature drills, phonemic analysis, rule problems, syllabification, stress and paradigms (propose the underlying forms and the
+- **Tone.** A tone melody linked to syllables, drawn on two tiers: direction of linking, spreading, contours, default
+  and floating tones, and what happens when two high tones meet. Practice includes drawing the lines yourself.
+- **Practice.** Symbol and feature drills, phonemic analysis, rule problems, syllabification, stress, tone and paradigms (propose the underlying forms and the
   rules) on invented data; a skill is passed after 2 problems.
 - **📷 Photo** reads IPA data and rules from a photo, after `worker/` is redeployed. Check every symbol.
 
-Tone and intonation are not covered yet (see `PLAN-linguistics.md`).
+Intonation is not covered yet (see `PLAN-linguistics.md`).
 
 ## Keyboard
 
