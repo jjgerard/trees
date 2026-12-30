@@ -15,7 +15,7 @@ linguistics. This covers what has to change in `worker/`, `account.js` and the f
 - **Free unless it costs the owner money.** Only reading a photo does, so only photo to text is paid. Trees, glosses, IPA,
   practice, marking, courses and gradebooks are free, to instructors too.
 - **The site gets its own address** (see below).
-- **Name: LingOnline** ("online" as in online processing), at `lingonline.org`. Not bought yet; `lingonline.com` is
+- **Name: LingOnline** ("online" as in online processing), at `lingonline.org`. Bought; `lingonline.com` is
   someone else's. Trademark registers not yet searched.
 
 ## Still open
@@ -100,12 +100,14 @@ delete it. This has to be published before the first course is opened.
 ## A dedicated address
 
 1. Buy the domain (Cloudflare Registrar keeps it beside the Worker). This is a yearly cost.
-2. Site at the domain (GitHub Pages custom domain); Worker at `api.` on the same domain.
+2. Host the site at the domain on Cloudflare, from the same repository, and leave GitHub Pages running at the old
+   address. (Giving GitHub Pages the domain instead would redirect the old address at once, and saved work there
+   could no longer be read.) Worker at `api.lingonline.org`.
 3. Update `SITE_URL`, `ALLOWED_ORIGINS`, the address in the pages, the Google and Microsoft redirect addresses, the PayPal
    webhook, and the privacy page.
-4. **Saved work does not move by itself.** Browsers keep it per address, and GitHub sends the old address to the new one,
-   so people's trees, glosses and marking records on `jjgerard.github.io` would be left behind. Offer a "download my work /
-   open it on the new site" step before switching, and switch while there are still few users.
+4. **Saved work does not move by itself**, as browsers keep it per address. A small script on the old address reads it,
+   passes it to the new site in the part of the link after `#` (which is not sent to any server), and the new site
+   saves it without overwriting anything already there.
 
 Do this before real classes and real payments.
 
