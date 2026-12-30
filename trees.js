@@ -1403,12 +1403,11 @@ function loadSource(text, arrows, align) {
 $('examples').addEventListener('change', e => {
   const ex = EXAMPLES[e.target.value];
   e.target.value = '';
-  if (ex) { setAnswering(false); loadSource(ex.src, ex.arrows, !!ex.align); fmt = /^\\Tree/.test(ex.src) ? 'qtree' : fmt; refreshUI(); syncSource(); }
+  if (ex) { loadSource(ex.src, ex.arrows, !!ex.align); fmt = /^\\Tree/.test(ex.src) ? 'qtree' : fmt; refreshUI(); syncSource(); }
 });
 $('btn-newtree').addEventListener('click', () => {
   if (doc.roots.length && !confirm('Clear the page and start again? (Undo brings it back.)')) return;
   edit(() => { doc.roots = []; doc.arrows = []; sel = null; });
-  setAnswering(false);
   fit();
 });
 
