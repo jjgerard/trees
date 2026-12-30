@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LingOnline</title>
-<link rel="stylesheet" href="trees.css?v=30">
-<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
-<link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png?v=4">
+<link rel="stylesheet" href="trees.css?v=32">
+<link rel="icon" href="favicon.svg?v=6" type="image/svg+xml">
+<link rel="icon" href="icon-32.png?v=6" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=6">
 <meta name="theme-color" content="#061e42">
 <link rel="manifest" href="manifest.webmanifest">
 </head>
@@ -20,7 +20,7 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
 
   <header id="bar">
     <div class="bar-row" id="bar-1">
-      <span class="brand">LingOnline</span>
+      <a class="brand" href="./#home" title="Home: the front page"><img src="favicon.svg?v=6" alt="" width="24" height="24"><span class="brand-name">LingOnline</span><span class="sr-only">Home</span></a>
       <span class="seg" id="seg-tab" title="The tools, and the teaching area">
         <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button><button data-tab="ipa" id="tab-ipa" hidden>IPA</button><button data-tab="teach" id="tab-teach" hidden>Teaching</button>
       </span>
@@ -123,11 +123,6 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
 
     <!-- ===== middle: the drawing ===== -->
     <section id="stage">
-      <div id="modebar">
-        <span class="seg" id="seg-mode" title="Build: dragging pulls a piece off and joins it somewhere else. Nudge: dragging only slides it on the page (hold Shift to slide just that node).">
-          <button data-mode="build">Build</button><button data-mode="nudge">Nudge</button>
-        </span>
-      </div>
       <div id="nodebar" hidden>
         <button id="nb-up" class="add" title="Add a node above this one">＋ Above</button>
         <button id="nb-down" class="add" title="Add a node below this one">＋ Below</button>
@@ -174,7 +169,7 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
         <section class="card" id="sec-sel">
           <h4>Selection</h4>
 
-          <div id="sel-none" class="muted">Click a node to select it. Drag it to pull it off and join it somewhere else (<b>Build</b>) or just slide it (<b>Nudge</b>); either way everything under it comes along. Double-click to retype it.</div>
+          <div id="sel-none" class="muted">Click a node to select it. Drag it to pull it off and join it somewhere else; everything under it comes along. Double-click to retype it.</div>
 
           <div id="sel-node" hidden>
             <label class="f">Label <input type="text" id="n-label" spellcheck="false"></label>
@@ -426,7 +421,6 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
     <tr><td><kbd>Alt</kbd>+arrows</td><td>nudge by 1 pt (<kbd>Shift</kbd>: 5 pt)</td></tr>
     <tr><th colspan="2">Page</th></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>undo / redo</td></tr>
-    <tr><td><kbd>M</kbd></td><td>switch between Build and Nudge</td></tr>
     <tr><td><kbd>0</kbd> <kbd>+</kbd> <kbd>-</kbd></td><td>fit / zoom in / zoom out</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>deselect, or cancel an arrow</td></tr>
     <tr><td><kbd>?</kbd></td><td>this list</td></tr>
@@ -438,7 +432,7 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
 <dialog id="dlg-help">
   <h3>How drawing trees works</h3>
   <p><b>Or paste a tree.</b> Open <b>{ } LaTeX / text</b>, then paste a labelled bracketing (<code>[S [NP …] [VP …]]</code>) or LaTeX (<code>\Tree [.S …]</code>, qtree or forest) in there. The tree is drawn as you type. The box also follows anything you do on the drawing, in the format you pick, ready to copy into a paper.</p>
-  <p><b>Build.</b> Drag pieces from <b>Parts</b> onto the page (XP, X′, X⁰, a triangle, words, labels, and a category chip to rename a node). Drop a piece just under another to hang it there, or just above a top node to become its parent; drag a node away to pull it off; drag a piece onto the Parts shelf to put it away. In <b>Nudge</b> mode (top of the page) dragging only slides a node on the page, to fine-tune spacing; hold Shift to slide just that node.</p>
+  <p><b>Build.</b> Drag pieces from <b>Parts</b> onto the page (XP, X′, X⁰, a triangle, words, labels, and a category chip to rename a node). Drop a piece just under another to hang it there, or just above a top node to become its parent; drag a node away to pull it off; drag a piece onto the Parts shelf to put it away.</p>
   <p><b>Edit by hand.</b> Click a node to select it. <b>Double-click</b> to retype it. The keyboard does most of it: arrows walk the tree, <b>Tab</b> / <b>F1</b> adds a daughter, <b>Shift+Tab</b> / <b>F2</b> a mother, <b>Enter</b> a sister, <b>Delete</b> removes it. Press <b>?</b> for the full list. Pieces you moved keep their place when you edit the text.</p>
   <p><b>Triangles</b> collapse a phrase to its words. <b>Movement arrows</b>: select the trace, then drag the small green dot beside it onto the node it moved to. (Or press <i>↷ Arrow</i> on the bar next to the node and click the target.) Drag the round handle on an arrow to change how far it swings.</p>
   <p><b>Type.</b> Fonts, sizes, bold/italic and colour are separate for labels and for words, and any node can override them. Labels take <code>_i</code>, <code>^0</code>, <code>V'</code> → V′, <code>\emph{…}</code>, <code>\sout{…}</code> and Greek like <code>\phi</code>.</p>
@@ -519,10 +513,10 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
     "./widgets.js": "./widgets.js?v=12"
 } }
 </script>
-<script src="trees.js?v=25"></script>
+<script src="trees.js?v=26"></script>
 <script src="gloss.js?v=13"></script>
 <script type="module" src="teach.js?v=12"></script>
 <script type="module" src="ipa-tab.js?v=11"></script>
-<script type="module" src="account.js?v=12"></script>
+<script type="module" src="account.js?v=13"></script>
 </body>
 </html>

@@ -67,6 +67,7 @@ function draw(note = '') {
   if (!me) {
     el('p', {}, dialog, !config.paid ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
       : 'Turning a photo into a tree or a gloss is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
+    if (config.paid && !config.plans.length && !config.pack) el('p', {}, dialog, 'Paid plans are not on sale yet.');
     const r = row();
     for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
     if (config.providers.includes('email')) emailForm(config.providers.length > 1);

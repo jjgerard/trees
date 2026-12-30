@@ -49,7 +49,7 @@
 
   // once accounts are switched on, show the server's own prices and the way to sign in
   fetch('https://trees-photo.tree-studio.workers.dev/config').then(r => r.json()).then(config => {
-    if (!config?.paid) return;
+    if (!config?.paid || !(config.plans.length || config.pack)) return;       // nothing on sale yet
     document.getElementById('not-yet').hidden = true;
     for (const a of document.querySelectorAll('.account')) a.hidden = false;
     const money = p => new Intl.NumberFormat('en-GB', { style: 'currency', currency: p.currency }).format(Number(p.price));

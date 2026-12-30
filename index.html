@@ -7,12 +7,12 @@
 <meta name="description" content="Linguistics tools online: syntax trees, glossed examples, IPA, and practice that marks itself.">
 <script>
 // Sign-in and PayPal send people back to this address, and old links point here: pass those straight to the studio.
-if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /[?&](signin|paid|bought|join|token)=/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone)
+if (location.hash !== '#home' && (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /[?&](signin|paid|bought|join|token)=/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone))
   location.replace('app.html' + location.search + location.hash);
 </script>
-<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
-<link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png?v=4">
+<link rel="icon" href="favicon.svg?v=6" type="image/svg+xml">
+<link rel="icon" href="icon-32.png?v=6" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=6">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#061e42">
 <style>
@@ -24,11 +24,13 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
   body { margin: 0; font: 16px/1.55 Arial, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); background: var(--panel); }
   header, .hero { background: linear-gradient(162deg, #072a56 0%, #061e42 52%, #04162f 100%); color: #fff; }
   header { padding: 10px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  header .brand { font-weight: 800; margin-right: auto; }
+  header { justify-content: flex-end; }
   header a { color: #fff; text-decoration: none; font-size: 14px; }
-  .hero { padding: 34px 18px 40px; text-align: center; }
+  .hero { padding: 4px 18px 28px; text-align: center; }
   h1, h2, h3 { letter-spacing: -.025em; }
   h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0 auto 12px; max-width: 18em; }
+  .logo { width: 68px; display: block; margin: 0 auto 2px; }
+  h1.name { font-size: clamp(42px, 11vw, 64px); line-height: 1.25; margin: 0 auto 2px; }
   .hero p { margin: 0 auto 22px; max-width: 34em; color: #dbe5f5; }
   .btn { display: inline-block; background: var(--band); color: #fff; border: 1px solid var(--band); border-radius: 8px; padding: 10px 18px; font: 600 15px/1.2 inherit; text-decoration: none; cursor: pointer; }
   .hero .btn, header .btn { background: #fff; color: var(--band); border-color: #fff; }
@@ -54,17 +56,36 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
   #drawing path { stroke: #000; stroke-width: 1; fill: none; }
   footer { color: var(--muted); font-size: 14px; margin-top: 34px; }
   a { color: var(--accent); }
+  /* colour and movement */
+  .hero { position: relative; overflow: hidden; background: radial-gradient(60% 90% at 12% 8%, rgba(79,209,197,.30), transparent 60%), radial-gradient(55% 90% at 90% 18%, rgba(157,140,255,.38), transparent 62%), radial-gradient(60% 80% at 60% 115%, rgba(255,122,138,.28), transparent 60%), linear-gradient(162deg, #072a56 0%, #061e42 55%, #04162f 100%); }
+  .hero > * { position: relative; z-index: 1; }
+  h1.name { background: linear-gradient(92deg, #7ff0dc, #ffffff 38%, #ffd36b 70%, #ff8fa0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .btn:first-of-type { background: #ffc857; border-color: #ffc857; color: #1d1400; }
+  .hero .floats { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .floats span { position: absolute; font: 700 var(--size, 44px) "Times New Roman", Times, serif; color: var(--c); opacity: .75; animation: bob 7s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+  @keyframes bob { from { transform: translateY(-7px) rotate(-6deg); } to { transform: translateY(9px) rotate(7deg); } }
+  @media (max-width: 760px) { .floats span { font-size: calc(var(--size, 44px) * .6); opacity: .55; } .floats .wide { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .floats span { animation: none; } html { scroll-behavior: auto; } .card, .btn { transition: none; } }
+  .btn, .card { transition: transform .15s, box-shadow .15s; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(4,22,47,.25); }
+  h2::after { content: ""; display: block; width: 56px; height: 5px; margin-top: 4px; border-radius: 3px; background: linear-gradient(90deg, #2bb8a8, #7b68ee, #ff6f83); }
+  .card { border-top: 5px solid var(--c, var(--line)); }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(4,22,47,.13); }
+  .icon { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; background: var(--c); color: #fff; font: 700 27px "Times New Roman", Times, serif; }
+  #plans .cards .card:nth-child(1) { --c: #1f9d72; } #plans .cards .card:nth-child(2) { --c: #5b6ee1; }
+  #plans .cards .card:nth-child(3) { --c: #e0527a; } #plans .cards .card:nth-child(4) { --c: #d98a0b; }
 </style>
 </head>
 <body>
 <header>
-  <span class="brand">LingOnline</span>
   <a href="#try">Try it</a><a href="#plans">Plans</a><a href="about.html">About</a>
   <a class="btn" href="app.html">Open the studio</a>
 </header>
 <div class="hero">
-  <h1>Linguistics tools, and practice that marks itself</h1>
-  <p>Draw syntax trees, set out glossed examples, transcribe in IPA, and practise syntax, phonetics, phonology and semantics. It is all free, with no account.</p>
+  <div class="floats" aria-hidden="true"><span class="s" style="left:5%;top:10%;--c:#7ff0dc;--size:62px;--d:-0.0s">ŋ</span><span class="s wide" style="left:14%;top:54%;--c:#ffd36b;--size:54px;--d:-0.9s">ʃ</span><span class="s" style="left:7%;top:80%;--c:#ff8fa0;--size:34px;--d:-1.8s">λx</span><span class="s wide" style="left:22%;top:22%;--c:#b9a8ff;--size:38px;--d:-2.7s">θ</span><span class="s" style="left:88%;top:12%;--c:#ff8fa0;--size:60px;--d:-3.6s">ə</span><span class="s wide" style="left:79%;top:46%;--c:#7ff0dc;--size:44px;--d:-4.5s">æ</span><span class="s" style="left:90%;top:74%;--c:#ffd36b;--size:44px;--d:-5.4s">∀</span><span class="s wide" style="left:74%;top:16%;--c:#b9a8ff;--size:34px;--d:-6.3s">ʔ</span></div>
+  <img class="logo" src="favicon.svg?v=6" alt="">
+  <h1 class="name">LingOnline</h1>
+  <p>Draw syntax trees, set out glossed examples, transcribe in IPA, and practise syntax, phonetics, phonology and semantics.</p>
   <a class="btn" href="app.html">Open the studio</a> <a class="btn" href="app.html#teach">Teaching</a>
 </div>
 <main>
@@ -76,10 +97,10 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
     <input id="brackets" value="[TP [DP [D the] [NP [N cat]]] [T' [T will] [VP [V sleep]]]]" spellcheck="false" autocapitalize="off" autocomplete="off">
     <div id="drawing" aria-live="polite"></div>
     <div class="cards">
-      <div class="card"><h3>Trees</h3><p>Build by dragging, or paste brackets or LaTeX. Export a picture or code.</p><a class="btn quiet" href="app.html">Draw a tree</a></div>
-      <div class="card"><h3>Glosses</h3><p>Words lined up over their glosses, with a translation.</p><a class="btn quiet" href="app.html#gloss">Set out an example</a></div>
-      <div class="card"><h3>IPA</h3><p>Sounds, features and transcription.</p><a class="btn quiet" href="app.html#ipa">Open the IPA tool</a></div>
-      <div class="card"><h3>Teaching</h3><p>Courses and ready-made practice in syntax, phonetics, phonology and semantics, marked as you go.</p><a class="btn quiet" href="app.html#teach">See the practice</a></div>
+      <div class="card" style="--c:#1f9d72"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 5 6 12M12 5l6 7M6 12l-3 7M6 12l3 7M18 12l-3 7M18 12l3 7"/></svg></span><h3>Trees</h3><p>Build by dragging, or paste brackets or LaTeX. Export a picture or code.</p><a class="btn quiet" href="app.html">Draw a tree</a></div>
+      <div class="card" style="--c:#5b6ee1"><span class="icon" aria-hidden="true">Aa</span><h3>Glosses</h3><p>Words lined up over their glosses, with a translation.</p><a class="btn quiet" href="app.html#gloss">Set out an example</a></div>
+      <div class="card" style="--c:#e0527a"><span class="icon" aria-hidden="true">ʃ</span><h3>IPA</h3><p>Sounds, features and transcription.</p><a class="btn quiet" href="app.html#ipa">Open the IPA tool</a></div>
+      <div class="card" style="--c:#d98a0b"><span class="icon" aria-hidden="true">✓</span><h3>Teaching</h3><p>Courses and ready-made practice in syntax, phonetics, phonology and semantics, marked as you go.</p><a class="btn quiet" href="app.html#teach">See the practice</a></div>
     </div>
   </section>
 
@@ -107,6 +128,6 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
   <footer><a href="about.html">About</a> · <a href="privacy.html">What is stored</a></footer>
 </main>
 <script src="analytics.js?v=3"></script>
-<script src="landing.js?v=1"></script>
+<script src="landing.js?v=2"></script>
 </body>
 </html>
