@@ -11,7 +11,7 @@ import { PHON_SKILLS, DRILL_INVENTORY } from './phon-problems.js';
 import { parse as parseFormula, parseType, sameType, equivalent, typecheck, showType, truth, compose } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
 
-export const SUBJECTS = { syntax: 'Syntax', phonetics: 'Phonetics', phonology: 'Phonology', semantics: 'Semantics' };
+export const SUBJECTS = { general: 'Any topic', syntax: 'Syntax', phonetics: 'Phonetics', phonology: 'Phonology', semantics: 'Semantics' };
 
 export const SKILLS = {
   ...TREE_SKILLS,
@@ -23,6 +23,14 @@ export const SKILLS = {
   'sem-truth': { name: 'Truth in a model', blurb: 'Is a sentence true in the situation described?' },
   'sem-lambda': { name: 'Lambda expressions', blurb: 'Write the meaning of a word or phrase.' },
   'sem-compose': { name: 'Composition', blurb: 'Work out the type at each node and what the sentence means.' },
+  'language': { name: 'Language and linguistics', blurb: 'What language is and how linguists study it.' },
+  'phoneme-ideas': { name: 'Sounds in a system', blurb: 'Phonemes, allophones and minimal pairs.' },
+  'morphology': { name: 'Morphology', blurb: 'The parts words are made of, and how words are formed.' },
+  'constituents': { name: 'Constituents', blurb: 'Which words belong together, and how to tell.' },
+  'meaning': { name: 'Meaning relations', blurb: 'Entailment, synonymy, contradiction and ambiguity.' },
+  'pragmatics': { name: 'Pragmatics', blurb: 'What is meant beyond what is said.' },
+  'variation': { name: 'Variation and change', blurb: 'How languages differ between people and over time.' },
+  'acquisition': { name: 'Learning and processing', blurb: 'How people learn and use language.' },
 };
 
 const bad = why => { throw new Error(why); };
@@ -39,9 +47,72 @@ const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // "[ˈkʰæt]", "/kæt/" and "kæt" are the same transcription; so are g and ɡ, and an affricate with or without its tie.
 export const plainIpa = s => String(s).normalize('NFD').replace(/[\s/[\]ˈˌ.ʰ\u0361\u035C\u0329\u030D-]/g, '').replace(/g/g, 'ɡ').replace(/r/g, 'ɹ').replace(/ɚ/g, 'əɹ').replace(/ɝ/g, 'ɜɹ').replace(/:/g, 'ː');
 
+// the topics a multiple choice question can count towards
+export const TOPICS = ['language', 'phoneme-ideas', 'morphology', 'constituents', 'meaning', 'pragmatics', 'variation', 'acquisition'];
+export const MORPHEME_KINDS = { root: 'root', derivational: 'derivational affix (makes a new word)', inflectional: 'inflectional affix (grammatical form)' };
+const partsOf = s => String(s ?? '').toLowerCase().replace(/[\s\u2010-\u2015+/|]+/g, '-').split('-').filter(Boolean);
+// an order that stays the same from one visit to the next and says nothing about which answers are right
+const scramble = (list, seed) => {
+  const key = s => [...(seed + s)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  return [...list].sort((a, b) => key(a) - key(b));
+};
+export const choicesOf = q => scramble(q.options, q.id);
+
 export const sentenceOf = key => plainText(wordsOf(key).join(' '));
 
 export const TYPES = {
+  choice: {
+    subject: 'general', name: 'Multiple choice', about: 'Students pick the right answer, or all the right answers.',
+    title: q => q.title || (q.prompt.length > 70 ? q.prompt.slice(0, 67) + '…' : q.prompt),
+    validate(q) {
+      const prompt = text(q.prompt, 1000, 'Type the question first.');
+      const options = list(q.options, 2, 10, ['answer to choose from', 'answers to choose from']).map(o => text(o, 300, 'One of the answers is empty.').trim());
+      if (new Set(options).size !== options.length) bad('Two of the answers are the same.');
+      const correct = [...new Set(Array.isArray(q.correct) ? q.correct : [])].filter(i => Number.isInteger(i) && i >= 0 && i < options.length);
+      if (!correct.length) bad('Tick which answer is right.');
+      return { prompt, options, correct, topic: TOPICS.includes(q.topic) ? q.topic : 'language', why: String(q.why || '').slice(0, 600), title: String(q.title || '').slice(0, 120) };
+    },
+    check(q, a) {
+      const chosen = [...new Set(Array.isArray(a) ? a : [])].filter(o => q.options.includes(o));
+      if (!chosen.length) return unready('Choose an answer first.');
+      const right = q.correct.map(i => q.options[i]);
+      const extra = chosen.some(o => !right.includes(o)), short = right.some(o => !chosen.includes(o));
+      const message = !extra && !short ? ['Right.', q.why].filter(Boolean).join(' ')
+        : right.length === 1 ? 'Not that one. Read the question again and have another go.'
+          : extra ? 'Not yet: at least one you ticked does not belong.' : 'Not yet: there is at least one more.';
+      return result(!extra && !short, q.topic, message);
+    },
+  },
+
+  morphemes: {
+    subject: 'general', name: 'Divide a word into morphemes', about: 'Students split a word into its parts and say what each part is.',
+    title: q => `The parts of “${q.word}”`,
+    validate(q) {
+      const word = text(q.word, 80, 'Type the word first.').trim();
+      const parts = list(Array.isArray(q.parts) ? q.parts : [], 1, 8, ['part', 'parts']).map(x => text(x, 40).trim());
+      const kinds = Array.isArray(q.kinds) ? q.kinds : [];
+      if (parts.some((x, i) => !MORPHEME_KINDS[kinds[i]])) bad('Say what each part is.');
+      // other ways of writing the same division, such as happi-ness for happy-ness
+      const also = (Array.isArray(q.also) ? q.also : []).map(x => partsOf(x)).filter(x => x.length);
+      if (also.some(x => x.length !== parts.length)) bad('Each other spelling needs the same number of parts.');
+      return { word, parts, kinds: parts.map((x, i) => kinds[i]), also: also.map(x => x.join('-')), note: String(q.note || '').slice(0, 300) };
+    },
+    // answer: { split: 'un-break-able', kinds: [...] }
+    check(q, a) {
+      const got = partsOf(a?.split);
+      if (!got.length) return unready('Type the word with a hyphen between its parts first.');
+      if (got.some((x, i) => !MORPHEME_KINDS[a.kinds?.[i]])) return unready('Say what each part is, using the menus.');
+      const splits = [q.parts.join('-'), ...q.also].map(partsOf);
+      const fits = splits.find(s => s.join('-') === got.join('-'));
+      if (!fits) {
+        return result(false, 'morphology', got.length < q.parts.length ? 'Not yet: at least one part can be divided further.'
+          : got.length > q.parts.length ? 'Not yet: there are fewer parts than that. Does each piece mean something?' : 'Not yet: a hyphen is in the wrong place.');
+      }
+      const wrong = got.filter((x, i) => a.kinds[i] !== q.kinds[i]);
+      return result(!wrong.length, 'morphology', wrong.length ? `The division is right. Check what ${wrong.map(x => `“${x}”`).join(' and ')} is.` : 'Right.');
+    },
+  },
+
   tree: {
     subject: 'syntax', name: 'Draw a syntax tree', about: 'Students build the tree for a sentence.',
     title: q => q.sentence,
@@ -345,6 +416,8 @@ export function checkAnswer(q, answer) { return typeOf(q).check(q, answer); }
 export function redact(q) {
   const base = { id: q.id, type: q.type, hidden: true, skills: skillsOf(q) };
   if (q.type === 'tree') return { ...base, sentence: q.sentence, words: wordsOf(q.keys[0]), ...(q.keys.some(hasMovement) ? { move: true } : {}) };
+  if (q.type === 'choice') return { ...base, prompt: q.prompt, title: q.title, topic: q.topic, options: choicesOf(q), many: q.correct.length > 1 };
+  if (q.type === 'morphemes') return { ...base, word: q.word, note: q.note };
   if (q.type === 'symbol') return { ...base, name: SEGMENTS.get(q.sound).name };
   if (q.type === 'transcribe') return { ...base, word: q.word };
   if (q.type === 'sem-type') return { ...base, expression: q.expression };
@@ -358,6 +431,8 @@ export function redact(q) {
 export function skillsOf(q) {
   if (q.hidden) return q.skills;
   if (q.type === 'tree') return [...new Set(q.keys.flatMap(k => Object.entries(mark(k, k).skills).filter(([, s]) => s.tested).map(([id]) => id)))];
+  if (q.type === 'choice') return [q.topic];
+  if (q.type === 'morphemes') return ['morphology'];
   return [{ symbol: 'symbols', class: 'natural-classes', transcribe: 'transcription', distribution: 'distribution', derivation: q.ordering ? 'ordering' : 'rules', paradigm: 'paradigms', syllable: 'syllables', stress: 'stress', lines: 'association', tone: 'tone', 'sem-type': 'sem-types', 'sem-truth': 'sem-truth', 'sem-lambda': 'sem-lambda', 'sem-compose': 'sem-compose' }[q.type]];
 }
 

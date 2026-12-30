@@ -5,7 +5,7 @@ import { wordsOf, keyProblems, indexArrows, toBracket } from '../assignment.js';
 import { checkAnswer, readQuestion, redact } from '../questions.js';
 import { TEMPLATES } from '../templates.js';
 
-const week = TEMPLATES[0].weeks.find(w => w.title === 'Movement');
+const week = TEMPLATES.find(t => t.id === 'tpl-syntax').weeks.find(w => w.title === 'Movement');
 const WH = week.questions[1].keys[0];
 
 test('movement keys are usable, and the sentence is what is said', () => {

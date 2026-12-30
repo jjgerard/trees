@@ -5,7 +5,7 @@ import { analyse, parseData } from './phonemics.js';
 import { ONSETS, STRESS_DEFAULT } from './prosody.js';
 import { syllablesOf, parseMelody, associate, write } from './tone.js';
 import { DRILL_INVENTORY } from './phon-problems.js';
-import { sentenceOf } from './questions.js';
+import { sentenceOf, choicesOf, MORPHEME_KINDS } from './questions.js';
 import { hasMovement } from './assignment.js';
 import { parse as parseFormula, show, showType, compose } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
@@ -69,6 +69,41 @@ export function modelText(model, parent) {
 }
 
 const WIDGETS = {
+  choice(box, q, draft) {
+    const many = q.hidden ? q.many : q.correct.length > 1;
+    el('p', { className: 'prompt' }, box, q.prompt);
+    if (many) el('p', { className: 'muted' }, box, 'Tick all that apply.');
+    const chosen = new Set(Array.isArray(draft) ? draft : []);
+    const set = el('fieldset', { className: 'p-choices' }, box);
+    set.setAttribute('aria-label', q.prompt);
+    const group = 'choice-' + q.id;
+    for (const option of q.hidden ? q.options : choicesOf(q)) {
+      const l = el('label', { className: 'p-check' }, set);
+      const i = el('input', { type: many ? 'checkbox' : 'radio', name: group, checked: chosen.has(option) }, l);
+      el('span', {}, l, option);
+      i.onchange = () => { if (!many) chosen.clear(); if (i.checked) chosen.add(option); else chosen.delete(option); };
+    }
+    return { get: () => [...chosen] };
+  },
+
+  morphemes(box, q, draft = {}) {
+    el('p', { className: 'prompt' }, box, `Divide “${q.word}” into its morphemes, and say what each part is.`);
+    if (q.note) el('p', {}, box, q.note);
+    el('p', { className: 'muted' }, box, 'Type the word with a hyphen between the parts, for example re-play-ed. If it cannot be divided, leave it as it is.');
+    const kinds = [...(draft.kinds || [])];
+    const i = textInput(box, draft.split ?? q.word, 'the word, with hyphens between its parts');
+    const rows = el('div', {}, box);
+    const paint = () => {
+      rows.textContent = '';
+      i.value.split(/[-\s+]+/).filter(Boolean).slice(0, 8).forEach((part, k) => {
+        select(el('div', { className: 'p-row' }, rows), `“${part}” is a`, Object.entries(MORPHEME_KINDS), kinds[k] ?? '', v => { kinds[k] = v; });
+      });
+    };
+    i.addEventListener('input', paint);
+    paint();
+    return { get: () => ({ split: i.value, kinds: kinds.slice() }), focus: i };
+  },
+
   tree(box, q) {
     el('p', {}, box, 'Build the tree on the drawing:');
     const ol = el('ol', { className: 'steps' }, box);

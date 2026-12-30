@@ -1,5 +1,7 @@
 # Plan: an Introduction to Linguistics course
 
+**Status: built** (`templates.js`, `intro-content.js`): 136 questions, 76 of them new. Read the new ones before students do.
+
 A ready-made 12-week course on LingOnline that an instructor copies and changes, marked automatically like the other
 template courses.
 

@@ -46,7 +46,7 @@ test('an empty answer is not a try', () => {
 });
 
 test('progress, skills, hand-in and gradebook agree', async () => {
-  const course = readCourse(TEMPLATES[1]);
+  const course = readCourse(TEMPLATES.find(t => t.id === 'tpl-phonetics'));
   const progress = {};
   const [a, b, c] = course.weeks[0].questions;
   attempt(progress, a, 'ʃ', checkAnswer(a, 'ʃ'));
@@ -70,7 +70,7 @@ test('progress, skills, hand-in and gradebook agree', async () => {
 test('old assignments open, and weeks sent one at a time add up', async () => {
   const c = readCourse(await unpack(await pack(SAMPLE)));
   assert.equal(c.weeks[0].questions.length, 8);
-  const full = readCourse(TEMPLATES[0]);
+  const full = readCourse(TEMPLATES.find(t => t.id === 'tpl-syntax'));
   const one = readCourse(shareable(full, full.weeks[0].id)), two = readCourse(shareable(full, full.weeks[1].id));
   assert.equal(merge(merge(null, one), two).weeks.length, 2);
   assert.equal(merge(merge(null, one), one).weeks.length, 1);

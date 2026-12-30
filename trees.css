@@ -502,3 +502,12 @@ button.p-quiet, .p-wrap button.p-quiet { border-color: transparent; background: 
 .kb-item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .kb-item button { flex: none; width: 34px; }
 .kb-credit { font-size: 11px; margin-top: 10px; }
+
+/* multiple choice */
+.p-choices { border: 0; margin: 8px 0; padding: 0; min-width: 0; }
+.p-choices .p-check { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin: 6px 0; cursor: pointer; max-width: 40em; }
+.p-choices .p-check input { margin-top: 4px; flex: none; }
+.p-option { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+.p-option input[type=text] { flex: 1; min-width: 0; }
+/* the question you are on stays readable once it is done */
+.p-wrap .p-qnav button.on.done, #mk-pad .p-qnav button.on.done { background: var(--accent); color: #fff; }

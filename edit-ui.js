@@ -9,6 +9,7 @@ import { DRILL_INVENTORY } from './phon-problems.js';
 import { truth, compose, showType } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
 import { parseBracket } from './marking.js';
+import { TOPICS, SKILLS, MORPHEME_KINDS } from './questions.js';
 import { el, keyboard, select, toneControls } from './widgets.js';
 import { modelText } from './answer-ui.js';
 
@@ -35,6 +36,50 @@ const onsetMenu = (box, value) => {
 };
 
 const FORMS = {
+  choice(box, q) {
+    let topic = q?.topic || 'language';
+    select(el('div', { className: 'p-row' }, box), 'Topic (the skill it counts towards):', TOPICS.map(t => [t, SKILLS[t].name]), topic, v => { topic = v; });
+    const prompt = field(box, 'The question', q?.prompt, 2);
+    el('p', { className: 'muted' }, box, 'Type the answers to choose from, and tick each one that is right. Leave spare boxes empty. Students see them in a mixed order.');
+    const n = Math.max(5, q?.options.length || 0);
+    const rows = [];
+    const add = (value, right) => {
+      const l = el('div', { className: 'p-option' }, box);
+      const c = el('input', { type: 'checkbox', checked: right }, l);
+      c.setAttribute('aria-label', `Answer ${rows.length + 1} is right`);
+      const t = el('input', { type: 'text', value: value || '' }, l);
+      t.setAttribute('aria-label', `Answer ${rows.length + 1}`);
+      rows.push([t, c]);
+    };
+    for (let i = 0; i < n; i++) add(q?.options[i], !!q?.correct.includes(i));
+    const why = field(box, 'Shown once they get it right (optional): why this is the answer', q?.why, 2);
+    return () => {
+      const used = rows.filter(([t]) => t.value.trim());
+      return { topic, prompt: prompt.value.trim(), why: why.value.trim(), options: used.map(([t]) => t.value.trim()), correct: used.map(([, c], i) => (c.checked ? i : -1)).filter(i => i >= 0) };
+    };
+  },
+
+  morphemes(box, q) {
+    const word = field(box, 'The word', q?.word);
+    el('p', { className: 'muted' }, box, 'Now its parts, one to a box, in order. Say what each one is.');
+    const rows = [];
+    for (let i = 0; i < Math.max(4, q?.parts.length || 0); i++) {
+      const line = el('div', { className: 'p-row' }, box);
+      const t = el('input', { type: 'text', value: q?.parts[i] || '', spellcheck: false }, line);
+      t.setAttribute('aria-label', `Part ${i + 1}`);
+      t.setAttribute('autocapitalize', 'off');
+      const row = { t, kind: q?.kinds[i] || '' };
+      select(line, 'is a', Object.entries(MORPHEME_KINDS), row.kind, v => { row.kind = v; });
+      rows.push(row);
+    }
+    const also = field(box, 'Other spellings of the division you accept, one to a line, such as happi-ness (optional)', q?.also?.join('\n'), 2);
+    const note = field(box, 'A note to students, such as what a word of another language means (optional)', q?.note);
+    return () => {
+      const used = rows.filter(r => r.t.value.trim());
+      return { word: word.value.trim(), parts: used.map(r => r.t.value.trim()), kinds: used.map(r => r.kind), also: lines(also.value), note: note.value.trim() };
+    };
+  },
+
   symbol(box, q) {
     let sound = q?.sound || '';
     select(el('div', { className: 'p-row' }, box), 'The sound:', [...SEGMENTS].map(([s, info]) => [s, `${s}  ${info.name}`]), sound, v => { sound = v; });

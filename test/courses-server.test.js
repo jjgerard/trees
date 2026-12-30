@@ -38,7 +38,7 @@ test('a course: publish, join, answer, gradebook, leave, delete', async () => {
   const s = await setup();
   const teacher = await s.person('tess'), student = await s.person('sam'), other = await s.person('olly');
   assert.equal((await s.call('/config')).courses, true);
-  const course = { ...TEMPLATES[1], id: 'c1', title: 'LING 101' };
+  const course = { ...TEMPLATES.find(t => t.id === 'tpl-phonetics'), id: 'c1', title: 'LING 101' };
   const { code } = await s.call('/courses/publish', { course }, teacher);
   assert.match(code, /^[a-z2-9]{8}$/);
   assert.equal((await s.call('/courses/publish', { course }, other)).status, 409);
@@ -75,7 +75,7 @@ test('courses on their own leave photos free and sell nothing', async () => {
 test('deleting an account takes its classes with it', async () => {
   const s = await setup();
   const teacher = await s.person('tess'), student = await s.person('sam');
-  const { code } = await s.call('/courses/publish', { course: { ...TEMPLATES[1], id: 'c2' } }, teacher);
+  const { code } = await s.call('/courses/publish', { course: { ...TEMPLATES.find(t => t.id === 'tpl-phonetics'), id: 'c2' } }, teacher);
   await s.call('/courses/join', { code, name: 'Sam' }, student);
   assert.equal((await s.call('/delete', {}, teacher)).ok, true);
   for (const t of ['courses', 'enrolments', 'attempts']) assert.equal(s.DB.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n, 0, t);
