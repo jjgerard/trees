@@ -76,10 +76,10 @@ A plan left empty is not offered. (`node make-plan.mjs sandbox low 2.50 GBP MONT
 node make-plan.mjs sandbox
 ```
 
-The instructor licences and pay per photo need no plan: just set `PRICE_CLASS30`, `PRICE_CLASS60` and `PACK_PRICE`. A refund made
-in PayPal does not take back what was bought.
+The instructor licences and pay per photo need no plan: just set `PRICE_CLASS30`, `PRICE_CLASS60` and `PACK_PRICE`. A full refund made
+in PayPal takes the photos (or licence) back, through the webhook below; a partial refund changes nothing.
 
-In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events, *Payment sale completed*, *Payment capture completed* and *Checkout order approved*; put its ID in `PAYPAL_WEBHOOK_ID`.
+In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events, *Payment sale completed*, *Payment capture completed*, *Payment capture refunded*, *Payment capture reversed* and *Checkout order approved*; put its ID in `PAYPAL_WEBHOOK_ID`.
 
 **4. Switch on:** set the `PRICE_…` values, set `REQUIRE_SUBSCRIPTION = "true"`, then `wrangler deploy`. Test with a sandbox buyer account.
 To go live: repeat step 3 with the *Live* app, set `PAYPAL_ENV = "live"`, and deploy again.

@@ -251,6 +251,25 @@ async function refresh(env, id) {
     s.id, s.custom_id, plan, s.status, until, Date.now());
 }
 
+// Money given back: take away what it bought. The notice may describe the refund or the payment itself, so PayPal is
+// asked about the payment. Only a payment returned in full counts; one given back in part is left to the owner.
+async function takeBack(env, type, resource) {
+  const up = resource?.links?.find(l => l.rel === 'up' && l.href.includes('/captures/'));
+  const capture = up ? up.href.split('/captures/')[1].split(/[/?]/)[0] : resource?.id;
+  if (!capture) return;
+  const c = await paypal(env, '/v2/payments/captures/' + encodeURIComponent(capture));
+  if (c.status !== 'REFUNDED' && type !== 'PAYMENT.CAPTURE.REVERSED') return;
+  const id = c.supplementary_data?.related_ids?.order_id;
+  const order = id && await one(env, 'SELECT user_id, photos, plan, status FROM orders WHERE id = ?', id);
+  if (!order) return;
+  // once, however many times we are told: only the change from 'PAID' takes anything away
+  const paidFor = (await run(env, "UPDATE orders SET status = 'REFUNDED' WHERE id = ? AND status = 'PAID'", id)).meta.changes;
+  if (!paidFor) return void await run(env, "UPDATE orders SET status = 'REFUNDED' WHERE id = ? AND status = 'NEW'", id);
+  if (order.plan) await run(env, "UPDATE subscriptions SET status = 'REFUNDED', updated = ? WHERE id = ?", Date.now(), id);
+  // photos already read stay read: the count never goes below nothing
+  else await run(env, 'UPDATE users SET credits = MAX(0, credits - ?) WHERE id = ?', order.photos, order.user_id);
+}
+
 export async function webhook(req, env) {
   let event;
   const raw = await req.text();
@@ -265,6 +284,7 @@ export async function webhook(req, env) {
   const type = String(event.event_type);
   const order = type === 'CHECKOUT.ORDER.APPROVED' ? event.resource?.id : type === 'PAYMENT.CAPTURE.COMPLETED' ? event.resource?.supplementary_data?.related_ids?.order_id : null;
   if (order) await collect(env, order);
+  if (type === 'PAYMENT.CAPTURE.REFUNDED' || type === 'PAYMENT.CAPTURE.REVERSED') await takeBack(env, type, event.resource);
   const id = type.startsWith('BILLING.SUBSCRIPTION.') ? event.resource?.id : event.resource?.billing_agreement_id;
   if (id) await refresh(env, id);
   return new Response('ok');

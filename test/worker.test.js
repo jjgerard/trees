@@ -19,7 +19,7 @@ const SITE = 'https://site.example';
 const jwt = claims => 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.y';
 const hash = async s => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).toString('hex');
 function setup(extra = {}) {
-  const paypal = { subs: new Map(), orders: new Map(), signature: 'SUCCESS', cancelled: [], captured: 0 }, idp = { claims: {} }, ai = { reply: '[NP [N cat]]' };
+  const paypal = { subs: new Map(), orders: new Map(), signature: 'SUCCESS', cancelled: [], captured: 0, captures: new Map() }, idp = { claims: {} }, ai = { reply: '[NP [N cat]]' };
   const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_HIGH: 'P-1', PRICE_CLASS30: '15.00', PRICE_CLASS60: '30.00', PAYPAL_PLAN_LOW: 'P-2', PAYPAL_PLAN_MEDIUM: 'P-3', PHOTOS_LOW: '2', PACK_PRICE: '2.00', PACK_PHOTOS: '3',
     GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's', MS_CLIENT_ID: 'm', MS_CLIENT_SECRET: 's', FREE_ACCOUNTS: 'free@uni.example', ...extra };
   globalThis.fetch = async (url, o = {}) => {
@@ -39,6 +39,7 @@ function setup(extra = {}) {
     if (path === '/v2/checkout/orders') { const id = 'O' + (paypal.orders.size + 1); paypal.orders.set(id, 'CREATED'); return reply({ id, links: [{ rel: 'approve', href: 'https://paypal.example/pay/' + id }] }, 201); }
     if (path.endsWith('/capture')) { const id = path.split('/').at(-2); paypal.orders.set(id, 'COMPLETED'); paypal.captured++; return reply({ status: 'COMPLETED', purchase_units: [{ payments: { captures: [{ status: 'COMPLETED' }] } }] }, 201); }
     if (path.startsWith('/v2/checkout/orders/')) { const status = paypal.orders.get(path.split('/').at(-1)); return reply({ status, purchase_units: [{ payments: { captures: [{ status }] } }] }); }
+    if (path.startsWith('/v2/payments/captures/')) return reply(paypal.captures.get(path.split('/').at(-1)));
     throw new Error('unexpected ' + url);
   };
   const call = async (path, { body, token, method = body ? 'POST' : 'GET', headers = {} } = {}) => {
@@ -59,7 +60,9 @@ function setup(extra = {}) {
   const photo = token => call('/', { body: { image: 'AAAA', media_type: 'image/jpeg' }, token });
   const webhook = (id, event_type = 'BILLING.SUBSCRIPTION.UPDATED') => worker.fetch(new Request('https://w.example/paypal-webhook', { method: 'POST',
     body: JSON.stringify({ event_type, resource: { id } }) }), env);
-  return { env, paypal, ai, call, visit, photo, signIn, webhook };
+  const notice = (event_type, resource) => worker.fetch(new Request('https://w.example/paypal-webhook', { method: 'POST',
+    body: JSON.stringify({ event_type, resource }) }), env);
+  return { env, paypal, ai, call, visit, photo, signIn, webhook, notice };
 }
 const soon = () => new Date(Date.now() + 30 * 864e5).toISOString();
 
@@ -210,6 +213,36 @@ test('a student can pay per photo, and nobody can collect another’s purchase',
   assert.equal((await s.call('/collect', { token: lee, body: { order: 'O1' } })).status, 404);
   assert.equal((await s.call('/collect', { token: kim, body: { order: 'O1' } })).status, 200);
   assert.equal((await s.photo(kim)).status, 200);
+});
+
+// the refund notice describes the refund, and points up at the payment
+const refundOf = capture => ({ id: 'R-' + capture, links: [{ rel: 'up', href: 'https://api-m.paypal.com/v2/payments/captures/' + capture }] });
+const paymentOf = (order, status) => ({ status, supplementary_data: { related_ids: { order_id: order } } });
+
+test('a full refund takes the photos back once, and a partial one does not', async () => {
+  const s = setup(), token = await s.signIn(), left = async () => (await s.call('/me', { token })).credits;
+  await buy(s, token);
+  await buy(s, token);
+  assert.equal(await left(), 6);
+  s.paypal.captures.set('C1', paymentOf('O1', 'PARTIALLY_REFUNDED'));
+  assert.equal((await s.notice('PAYMENT.CAPTURE.REFUNDED', refundOf('C1'))).status, 200);
+  assert.equal(await left(), 6);
+  s.paypal.captures.set('C1', paymentOf('O1', 'REFUNDED'));
+  for (let i = 0; i < 2; i++) assert.equal((await s.notice('PAYMENT.CAPTURE.REFUNDED', refundOf('C1'))).status, 200);
+  assert.equal(await left(), 3);
+  // used photos cannot be taken back, and the count never goes below nothing
+  assert.equal((await s.photo(token)).status, 200);
+  s.paypal.captures.set('C2', paymentOf('O2', 'COMPLETED'));                   // reversed by PayPal: the notice is the payment
+  await s.notice('PAYMENT.CAPTURE.REVERSED', { id: 'C2' });
+  assert.equal(await left(), 0);
+});
+
+test('a refunded licence ends', async () => {
+  const s = setup(), token = await s.signIn();
+  await buy(s, token, 'class30');
+  s.paypal.captures.set('C1', paymentOf('O1', 'REFUNDED'));
+  await s.notice('PAYMENT.CAPTURE.REFUNDED', refundOf('C1'));
+  assert.equal((await s.call('/me', { token })).plan, null);
 });
 
 test('a student who has a plan of their own still uses the free class place first', async () => {
