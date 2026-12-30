@@ -16,4 +16,7 @@ The Worker holds the key, only answers requests from the site, rate-limits per v
 - `ALLOWED_ORIGINS` (wrangler.toml) is the list of sites allowed to call it. Add a localhost origin while testing.
 - Photos pass through Cloudflare and the model provider and are not kept by this code. The app says so before sending.
 
-After changing `worker.js` run `wrangler deploy` again. Until you do, the tree photo reader keeps working but the Glosses tab says the photo service needs updating.
+The Phonology tab sends `mode: "ipa"` or `mode: "rules"` to read transcriptions and rules.
+
+After changing `worker.js` run `wrangler deploy` again. The Phonology photo buttons say the service needs updating until you do.
+ Until you do, the tree photo reader keeps working but the Glosses tab says the photo service needs updating.

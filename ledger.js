@@ -10,10 +10,10 @@ export const emptyLedger = () => ({ version: 1, skills: {}, first: {} });
 export const sentenceKey = words => words.map(w => w.toLowerCase()).join(' ');
 
 // Enter one Check. `result` is what mark() returned. Changes `ledger`; returns the skills this check passed.
-export function record(ledger, words, result, need) {
+export function record(ledger, words, result, need, ids = Object.keys(SKILLS)) {
   if (!result.wordsMatch) return [];
   const key = sentenceKey(words);
-  const right = Object.keys(SKILLS).filter(id => result.skills[id].pass);
+  const right = ids.filter(id => result.skills[id]?.pass);
   if (!Object.hasOwn(ledger.first, key)) ledger.first[key] = { right, complete: result.complete };
   for (const id of right) {
     const s = (ledger.skills[id] ||= { items: [], clean: [], passed: false, star: false });

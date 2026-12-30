@@ -314,6 +314,41 @@ body.gloss-tab #g-page { display: flex; }
   #bar-1 .tool.strong { padding-inline: 5px; }
 }
 
+/* ---- the Phonology tab ---- */
+#p-page { display: none; min-height: 0; overflow-y: auto; background: var(--panel); }
+body.phon-tab #p-page { display: block; }
+body.phon-tab #main, body.phon-tab .tree-only, body.phon-tab #photo-menu { display: none !important; }
+body.phon-tab #bar .spacer { flex: 1; }
+.p-wrap { max-width: 900px; margin: 0 auto; padding: 12px 14px 60px; }
+.p-wrap h2 { font-size: 17px; margin: 18px 0 6px; }
+.p-wrap h3 { font-size: 14px; margin: 14px 0 4px; }
+.p-wrap button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+.p-wrap button.strong { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.p-wrap button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.p-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.p-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.ipa, .p-wrap textarea, .p-wrap input[type=text], .p-table { font-family: "Charis SIL", "Doulos SIL", "Gentium Plus", "Times New Roman", serif; }
+.p-wrap textarea, .p-wrap input[type=text] { width: 100%; font-size: 17px; line-height: 1.45; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.p-wrap select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.p-cols { display: flex; flex-wrap: wrap; gap: 14px; }
+.p-cols > * { flex: 1 1 280px; min-width: 0; }
+.p-scroll { overflow-x: auto; }
+.p-table { border-collapse: collapse; background: #fff; font-size: 16px; }
+.p-table th, .p-table td { border: 1px solid var(--line); padding: 3px 7px; text-align: center; white-space: nowrap; }
+.p-table th { font-family: var(--ui); font-size: 11px; font-weight: 600; color: var(--muted); background: var(--panel-2); }
+.p-table td.bad { background: #fbe9e7; }
+.p-table td.good { background: #e6f3e7; }
+.p-wrap .p-table button { border: 0; padding: 2px 6px; border-radius: 5px; font-family: inherit; font-size: 18px; }
+.p-wrap .p-table button.on { background: var(--accent); }
+.p-wrap .p-table button.hit { background: #ffe9a8; color: var(--ink); }
+.p-keys { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0; }
+.p-wrap .p-keys button, .p-wrap .p-sounds button { font-size: 18px; min-width: 34px; padding: 2px 7px; }
+.p-say { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.p-say.pass { background: #e6f3e7; }
+.p-say.fail { background: #fbe9e7; }
+.p-data { white-space: pre-wrap; columns: 14em; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 17px; }
+.p-list button { display: block; width: 100%; text-align: left; margin: 4px 0; }
+
 /* ---- print: just the tree ---- */
 @page { margin: 14mm; }
 @media print {

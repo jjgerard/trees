@@ -70,6 +70,12 @@ accept; full equivalence is not decidable in general, so test the answer on a se
 
 Accounts and classes (phase 6 of `PLAN.md`) can follow any phase and would then cover all areas.
 
+## Where the build is
+
+Phonology came first. Phases 1-3 are on the **Phonology** tab (`features.js`, `phonemics.js`, `rules.js`, `phon-tab.js`), with photo
+reading of IPA and rules (needs the worker redeployed). The shared shell of phase 0 was not built: the tab has its own skill record.
+Not yet done: transcription items, teacher-made phonology assignments, checking the feature table against Hayes's, prosody (phase 6).
+
 ## Decisions needed
 
 1. **Audience.** Practice for students of a particular course, or a general research tool? This plan assumes students first.

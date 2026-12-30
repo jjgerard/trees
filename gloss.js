@@ -583,18 +583,19 @@ document.addEventListener('keydown', e => {
   else if (k === 'y') { e.preventDefault(); redo(); }
 });
 function setTab(tab, push) {
-  const g = tab === 'gloss', m = tab === 'mark';
+  const g = tab === 'gloss', m = tab === 'mark', p = tab === 'phon';
   body.classList.toggle('gloss-tab', g);
   body.classList.toggle('mark-tab', m);
+  body.classList.toggle('phon-tab', p);
   for (const b of $('seg-tab').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
-  document.title = g ? 'Gloss studio' : 'Tree studio';
+  document.title = g ? 'Gloss studio' : p ? 'Phonology studio' : 'Tree studio';
   // a new history entry for each change of tab, so that Back returns to the tab before and does not leave the site
-  const hash = g ? '#gloss' : m ? '#mark' : '';
+  const hash = g ? '#gloss' : m ? '#mark' : p ? '#phon' : '';
   if (push && location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search);
-  if (g) renderPreview(); else if (TS.onShow) TS.onShow();
+  if (g) renderPreview(); else if (!p && TS.onShow) TS.onShow();
   document.dispatchEvent(new Event('studio-tab'));                  // marking-tab.js borrows the tree editor
 }
-const tabOfHash = () => (location.hash === '#gloss' ? 'gloss' : /^#mark(=|$)/.test(location.hash) ? 'mark' : 'trees');
+const tabOfHash = () => (location.hash === '#gloss' ? 'gloss' : location.hash === '#phon' && location.protocol !== 'file:' ? 'phon' : /^#mark(=|$)/.test(location.hash) ? 'mark' : 'trees');
 $('seg-tab').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab, true); });
 window.addEventListener('popstate', () => setTab(tabOfHash(), false));       // Back and Forward, and a hash typed by hand
 window.addEventListener('resize', () => { if (body.classList.contains('gloss-tab')) renderPreview(); });

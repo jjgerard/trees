@@ -62,6 +62,18 @@ right on the first try earns a star.
 
 The checker is `marking.js` (no dependencies); `npm test` runs its tests.
 
+## Phonology (the fourth tab)
+
+- **Sounds.** The IPA chart with distinctive features after Hayes, *Introductory Phonology*. Find sounds by feature, or pick
+  sounds and ask whether they are a natural class. The table is built by place and manner and has not been checked against
+  Hayes's own spreadsheet, so compare it with the chart you teach from.
+- **Phonemes.** Paste a data set and compare two sounds: minimal pairs, environments, and whether they look contrastive or allophonic.
+- **Rules.** Ordered rules (`A → B / C _ D`, features, `α` variables, `C0`, optional items) with a derivation table and LaTeX export.
+- **Practice.** Symbol and feature drills, phonemic analysis and rule problems on invented data; a skill is passed after 2 problems.
+- **📷 Photo** reads IPA data and rules from a photo, after `worker/` is redeployed. Check every symbol.
+
+Syllables, stress and tone are not covered yet (see `PLAN-linguistics.md`).
+
 ## Keyboard
 
 Press **?** (or the **Keys** button) for the full list. The main ones: arrows walk the tree; **Tab** / **F1** add a

@@ -5,7 +5,7 @@ import { mark, SKILLS } from './marking.js?v=4';
 import { SAMPLE, toBracket, keyProblems, wordsOf, coverage, plainText, withoutFullStop, completeKey,
   readAssignment, packAssignment, unpackAssignment, MAX_ITEMS } from './assignment.js?v=5';
 import { findTrees, findSentences, assess, readDocx } from './importer.js?v=1';
-import { record, standing, sentenceKey, report, emptyLedger, localStore } from './ledger.js?v=3';
+import { record, standing, sentenceKey, report, emptyLedger, localStore } from './ledger.js?v=4';
 
 const TS = window.TreeStudio;
 const LEDGER = 'trees-studio-ledger-v1';

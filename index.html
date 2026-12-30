@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=22">
+<link rel="stylesheet" href="trees.css?v=23">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
@@ -12,6 +12,7 @@
 </head>
 <body>
 <script>if (location.hash === '#gloss') document.body.classList.add('gloss-tab');
+else if (location.hash === '#phon' && location.protocol !== 'file:') document.body.classList.add('phon-tab');
 else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document.body.classList.add('mark-tab');</script>
 <div id="app">
 
@@ -19,7 +20,7 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
     <div class="bar-row" id="bar-1">
       <span class="brand">Tree studio</span>
       <span class="seg" id="seg-tab" title="Switch between drawing trees and setting out glossed examples">
-        <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button><button data-tab="mark" id="tab-mark" hidden>Marking</button>
+        <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button><button data-tab="phon" id="tab-phon" hidden>Phonology</button><button data-tab="mark" id="tab-mark" hidden>Marking</button>
       </span>
       <button class="tool mini tree-only" id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶<span class="wide"> Undo</span></button>
       <button class="tool mini tree-only" id="btn-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷<span class="wide"> Redo</span></button>
@@ -414,6 +415,9 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
       </div>
     </aside>
   </div>
+
+  <!-- ===== the Phonology tab (built by phon-tab.js) ===== -->
+  <main id="p-page"></main>
 </div>
 
 <div id="toast"></div>
@@ -521,14 +525,17 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
 
 <script src="analytics.js?v=2"></script>
 <script>
-  if (location.protocol === 'file:') {             // browsers will not load the checker from a file on disk
-    const t = document.getElementById('tab-mark');
-    t.hidden = false;
-    t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
+  if (location.protocol === 'file:') {             // browsers will not load modules from a file on disk
+    for (const [id, what] of [['tab-mark', 'Marking'], ['tab-phon', 'Phonology']]) {
+      const t = document.getElementById(id);
+      t.hidden = false;
+      t.addEventListener('click', e => { e.stopPropagation(); alert(what + ' works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
+    }
   }
 </script>
-<script src="trees.js?v=18"></script>
-<script src="gloss.js?v=5"></script>
-<script type="module" src="marking-tab.js?v=5"></script>
+<script src="trees.js?v=19"></script>
+<script src="gloss.js?v=6"></script>
+<script type="module" src="marking-tab.js?v=6"></script>
+<script type="module" src="phon-tab.js?v=1"></script>
 </body>
 </html>

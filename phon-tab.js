@@ -1,0 +1,443 @@
+// The Phonology tab: the IPA chart and features, phonemic analysis of a data set, ordered rules, and practice.
+// The engines are features.js, phonemics.js and rules.js; this file only draws the page.
+import { CONSONANTS, PLACES, MANNERS, VOWELS, HEIGHTS, BACKNESS, FEATURES, SEGMENTS, DIACRITICS,
+  segment, featuresOf, segmentName, classOf, describeClass, specText, matches, tidy } from './features.js?v=1';
+import { parseRules, parseSpec, derive, check, surfaceOf, derivationTex } from './rules.js?v=1';
+import { parseData, inventory, analyse, checkAllophony } from './phonemics.js?v=1';
+import { PHON_SKILLS, DISTRIBUTION, DERIVATION, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
+import { record, standing, emptyLedger, localStore } from './ledger.js?v=4';
+
+const TS = window.TreeStudio;
+const NEED = 2;
+const page = document.getElementById('p-page');
+const el = (tag, attrs, parent, text) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) e[k] = v;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+const STORE = 'trees-studio-phon-v1';
+let S = {
+  section: 'sounds',
+  data: "sapa 'stone'\nʃiko 'river'\nsotu 'bird'\npaʃi 'hand'\nmasu 'salt'\nʃimo 'night'", a: 's', b: 'ʃ',
+  rules: 'Palatalization: s → ʃ / _ i', forms: 'sika > ʃika\nsapa > sapa\nmasi',
+  drafts: {}, problem: null,
+};
+try { Object.assign(S, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) { /* ignore */ }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
+
+const store = localStore({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) }, 'trees-studio-phon-ledger-v1');
+let ledger = emptyLedger();
+
+// ---------------------------------------------------------------- shared pieces
+
+let lastField = null;
+page.addEventListener('focusin', e => { if (e.target.matches('textarea, input[type=text]')) lastField = e.target; });
+
+function insert(text) {
+  const f = lastField;
+  if (!f || !f.isConnected) { TS.toast('Click in a box first, then on a symbol'); return; }
+  f.setRangeText(text, f.selectionStart, f.selectionEnd, 'end');
+  f.dispatchEvent(new Event('input'));
+  f.focus();
+}
+
+function keyboard(parent) {
+  const d = el('details', {}, parent);
+  el('summary', {}, d, 'IPA keyboard');
+  const row = el('div', { className: 'p-keys' }, d);
+  const keys = ['→', '∅', 'α', ...[...SEGMENTS.keys()].filter(s => !/^[a-z]$/.test(s)), 'ˈ', 'ˌ', ...Object.keys(DIACRITICS).filter(m => !'\u030A\u030D'.includes(m))];
+  for (const k of keys) {
+    const mark = DIACRITICS[k];
+    const b = el('button', { type: 'button', title: mark ? mark.name : SEGMENTS.get(k)?.name || '' }, row, mark && /\p{M}/u.test(k) ? '◌' + k : k);
+    b.addEventListener('mousedown', e => e.preventDefault());          // the box keeps its cursor
+    b.onclick = () => insert(k);
+  }
+}
+
+function area(parent, label, value, rows, onInput) {
+  const l = el('label', { className: 'f' }, parent);
+  el('span', {}, l, label);
+  const t = el('textarea', { rows, value, spellcheck: false }, l);
+  for (const a of ['autocapitalize', 'autocorrect', 'autocomplete']) t.setAttribute(a, 'off');
+  t.addEventListener('input', () => { onInput(t.value); save(); });
+  return t;
+}
+
+// A button that reads a photo into a box. The reader's answer is only a draft: the student checks it.
+function photoButton(parent, label, mode, onLines) {
+  if (!TS.PHOTO_ENDPOINT) return;
+  const input = el('input', { type: 'file', accept: 'image/*', hidden: true }, parent);
+  const b = el('button', { type: 'button', title: 'Sent to an AI reader, not stored. Check every symbol.' }, parent, label);
+  b.onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files[0]; input.value = '';
+    if (!file) return;
+    b.disabled = true; b.textContent = 'Reading…';
+    try {
+      const image = await TS.photoToJpeg(file);
+      const r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image, media_type: 'image/jpeg', mode }) });
+      const d = await r.json().catch(() => ({}));
+      if (!Array.isArray(d.lines)) {
+        // an older worker only knows trees and glosses: say what is really wrong
+        TS.toast(!d.error || /tree/i.test(d.error) || d.tree ? 'The photo service needs updating to read IPA and rules (see worker/README.md).' : d.error);
+        return;
+      }
+      onLines(d.lines.map(x => String(x)));
+      save();
+      TS.toast('Read from your photo. Check every symbol: diacritics are easily misread.');
+    } catch (e) { TS.toast('Could not read that photo'); }
+    finally { b.disabled = false; b.textContent = label; }
+  };
+}
+
+const errorsBox = (parent, errors) => { if (errors.length) el('div', { className: 'p-say fail' }, parent, errors.join('  ')); };
+
+function table(parent, head, rows) {
+  const t = el('table', { className: 'p-table' }, el('div', { className: 'p-scroll' }, parent));
+  const h = el('tr', {}, t);
+  for (const x of head) el('th', {}, h, x);
+  for (const row of rows) {
+    const tr = el('tr', {}, t);
+    for (const c of row) el(c.head ? 'th' : 'td', { className: c.cls || '' }, tr, typeof c === 'string' ? c : c.text);
+  }
+  return t;
+}
+
+// ---------------------------------------------------------------- the chart
+
+const picked = new Set();
+let shownSound = 's', query = '';
+
+function sounds(root) {
+  el('p', { className: 'muted' }, root, 'Click sounds to see their features; pick several to ask whether they form a natural class. Features follow Hayes, Introductory Phonology; check them against the chart you teach from.');
+  const q = el('input', { type: 'text', value: query, placeholder: 'Find sounds by feature, e.g. [+voice, -continuant]' }, root);
+  const buttons = new Map();
+  const soundButton = (cell, s) => {
+    const b = el('button', { type: 'button', title: SEGMENTS.get(s).name }, cell, s);
+    b.onclick = () => { if (picked.has(s)) picked.delete(s); else { picked.add(s); shownSound = s; } paint(); };
+    buttons.set(s, b);
+  };
+  const chart = (title, head, rows, cellOf) => {
+    el('h2', {}, root, title);
+    const t = el('table', { className: 'p-table' }, el('div', { className: 'p-scroll' }, root));
+    const h = el('tr', {}, t);
+    el('th', {}, h);
+    for (const x of head) el('th', {}, h, x);
+    rows.forEach((name, i) => {
+      const tr = el('tr', {}, t);
+      el('th', {}, tr, name);
+      head.forEach((_, j) => { const td = el('td', {}, tr); for (const s of cellOf(i, j)) if (s) soundButton(td, s); });
+    });
+  };
+  chart('Consonants', PLACES, MANNERS, (i, j) => CONSONANTS[MANNERS[i]][PLACES[j]] || []);
+  el('div', { className: 'p-row' }, root).append(...['w', 'ɥ', 'ɫ'].map(s => { const span = el('span'); soundButton(span, s); return span; }));
+  chart('Vowels', BACKNESS, HEIGHTS, (i, j) => VOWELS.filter(v => v[1] === i && v[2] === j).map(v => v[0]));
+  const info = el('div', {}, root);
+
+  function paint() {
+    let spec = [];
+    const bad = [];
+    const text = query.trim().replace(/^\[|\]$/g, '');
+    if (text) { try { spec = parseSpec(text); } catch (e) { bad.push(e.message); } }
+    for (const [s, b] of buttons) {
+      b.classList.toggle('on', picked.has(s));
+      b.classList.toggle('hit', spec.length > 0 && !picked.has(s) && matches(featuresOf(segment(s)[0]), spec));
+    }
+    info.textContent = '';
+    errorsBox(info, bad);
+    if (picked.size > 1) {
+      el('h2', {}, info, `Natural class? ${[...picked].join(' ')}`);
+      // judged within English unless a sound outside it is picked
+      const english = [...picked].every(s => DRILL_INVENTORY.includes(s));
+      const specs = describeClass([...picked], english ? DRILL_INVENTORY : [...SEGMENTS.keys()]);
+      el('div', { className: 'p-say' }, info, (specs ? `Yes: ${specs.slice(0, 4).map(specText).join('  or  ')}` : 'No: no set of features picks out exactly these.')
+        + (english ? ' (among the sounds of English)' : ' (among all the sounds on this chart)'));
+    }
+    const s = picked.size ? (picked.has(shownSound) ? shownSound : [...picked].pop()) : shownSound;
+    el('h2', {}, info, `[${s}]  ${segmentName({ base: s, marks: '' })}`);
+    const f = featuresOf({ base: s, marks: '' });
+    table(info, ['feature', 'value'], FEATURES.filter(n => f[n] !== '0').map(n => [n, f[n]]));
+    if (picked.size) el('button', { type: 'button' }, el('div', { className: 'p-row' }, info), 'Clear the picked sounds').onclick = () => { picked.clear(); paint(); };
+  }
+  q.addEventListener('input', () => { query = q.value; paint(); });
+  paint();
+}
+
+// ---------------------------------------------------------------- phonemic analysis
+
+const envText = e => `${e.left === '#' ? '#' : e.left} _ ${e.right === '#' ? '#' : e.right}`;
+
+function describeVerdict(r, a, b) {
+  if (r.verdict === 'missing') return `[${!r.envA.length ? a : b}] does not occur in these data.`;
+  if (r.verdict === 'contrast') return `/${a}/ and /${b}/ contrast: a minimal pair shows they are separate phonemes.`;
+  if (r.verdict === 'overlap') return `No minimal pair, but both occur in the same environment (${r.shared.join(', ')}), so they are probably separate phonemes.`;
+  let t = 'Complementary distribution: they never occur in the same environment, so they may be allophones of one phoneme.';
+  if (r.restricted) {
+    const basic = r.restricted === a ? b : a;
+    const where = r.contexts.map(c => c.edge ? (c.side === 'right' ? 'at the end of a word' : 'at the start of a word')
+      : `${c.side === 'right' ? 'before' : 'after'} ${c.sounds.join(', ')} ${specText(c.spec)}`);
+    t += ` [${r.restricted}] occurs only ${where.join(', and ')}; [${basic}] occurs elsewhere. A likely analysis takes /${basic}/ as basic. Check that the sounds are similar enough to be one phoneme.`;
+  } else t += ' No single neighbouring class explains it: look further than the sounds next door.';
+  return t;
+}
+
+function data(root) {
+  el('p', { className: 'muted' }, root, "One word to a line, in IPA, with a gloss if you like: paki 'dog'");
+  const t = area(root, 'Data', S.data, 8, v => { S.data = v; out.textContent = ''; fill(); });
+  const row = el('div', { className: 'p-row' }, root);
+  photoButton(row, '📷 Read IPA from a photo', 'ipa', lines => { S.data = lines.join('\n'); t.value = S.data; fill(); });
+  row.append('Compare ');
+  const selA = el('select', { className: 'ipa' }, row), selB = el('select', { className: 'ipa' }, row);
+  const go = el('button', { type: 'button', className: 'strong' }, row, 'Analyse');
+  const out = el('div', {}, root);
+
+  function fill() {
+    const inv = inventory(parseData(S.data).words).sort();
+    for (const [sel, key] of [[selA, 'a'], [selB, 'b']]) {
+      sel.textContent = '';
+      for (const s of inv) el('option', { value: s }, sel, s);
+      if (inv.includes(S[key])) sel.value = S[key]; else if (inv.length) S[key] = sel.value;
+    }
+  }
+  selA.onchange = () => { S.a = selA.value; save(); out.textContent = ''; };
+  selB.onchange = () => { S.b = selB.value; save(); out.textContent = ''; };
+  go.onclick = () => {
+    out.textContent = '';
+    const { words, errors } = parseData(S.data);
+    errorsBox(out, errors);
+    const { a, b } = { a: selA.value, b: selB.value };
+    if (!a || a === b) { el('div', { className: 'p-say' }, out, 'Choose two different sounds.'); return; }
+    const r = analyse(words, a, b);
+    el('div', { className: 'p-say' }, out, describeVerdict(r, a, b));
+    if (r.pairs.length) {
+      el('h3', {}, out, 'Minimal pairs');
+      table(out, [`with ${a}`, `with ${b}`], r.pairs.map(p => p.map(w => `${w.form}${w.gloss ? ` ‘${w.gloss}’` : ''}`)));
+    }
+    const cols = el('div', { className: 'p-cols' }, out);
+    for (const [s, envs] of [[a, r.envA], [b, r.envB]]) {
+      const col = el('div', {}, cols);
+      el('h3', {}, col, `Environments of [${s}]`);
+      table(col, ['environment', 'word'], envs.map(e => [envText(e), e.word.form]));
+    }
+  };
+  fill();
+}
+
+// ---------------------------------------------------------------- rules
+
+const parseForms = text => String(text).split('\n').map(l => l.trim()).filter(Boolean).map(l => l.split(/\s*(?:>|→|->)\s*/).map(x => x.replace(/^[/[]|[\]/]$/g, '').trim()));
+
+function derivationTable(out, rules, derivations, expected) {
+  const rows = [
+    [{ head: true, text: 'UR' }, ...derivations.map(d => `/${d.underlying}/`)],
+    ...rules.map((r, i) => [{ head: true, text: r.name || `${i + 1}. ${r.text}` }, ...derivations.map(d => (d.steps[i].applied ? d.steps[i].form : '—'))]),
+    [{ head: true, text: 'SR' }, ...derivations.map((d, i) => ({ text: `[${d.surface}]`, cls: expected?.[i] ? (d.surface === expected[i] ? 'good' : 'bad') : '' }))],
+  ];
+  if (expected?.some((x, i) => x && x !== derivations[i].surface)) rows.push([{ head: true, text: 'wanted' }, ...derivations.map((d, i) => (expected[i] && expected[i] !== d.surface ? `[${expected[i]}]` : ''))]);
+  table(out, ['', ...derivations.map(() => '')], rows).rows[0].remove();
+}
+
+const RULE_HELP = 'One rule to a line, applied from the top down: A → B / C _ D. Use sounds, [+voice], {p, t}, C, V, ∅, # (word edge), + (morpheme), C0, (X) and α. A name before a colon labels the rule. -> works for →.';
+
+function rules(root) {
+  el('p', { className: 'muted' }, root, RULE_HELP);
+  const rt = area(root, 'Rules, in order', S.rules, 5, v => { S.rules = v; });
+  const ft = area(root, 'Forms: underlying, or underlying > expected surface form', S.forms, 5, v => { S.forms = v; });
+  const row = el('div', { className: 'p-row' }, root);
+  const go = el('button', { type: 'button', className: 'strong' }, row, 'Derive');
+  const save_ = el('button', { type: 'button' }, row, 'Download LaTeX');
+  photoButton(row, '📷 Read rules from a photo', 'rules', lines => { S.rules = lines.join('\n'); rt.value = S.rules; });
+  photoButton(row, '📷 Read forms from a photo', 'ipa', lines => { S.forms = lines.map(l => l.replace(/\s*['‘"“].*$/, '')).join('\n'); ft.value = S.forms; });
+  const out = el('div', {}, root);
+  const run = () => {
+    out.textContent = '';
+    const { rules: rs, errors } = parseRules(S.rules);
+    const ds = [], expected = [];
+    for (const [ur, sr] of parseForms(S.forms)) {
+      try { const d = derive(ur, rs); const want = sr ? surfaceOf(sr) : ''; ds.push(d); expected.push(want); }
+      catch (e) { errors.push(`${ur}: ${e.message}`); }
+    }
+    errorsBox(out, errors);
+    if (!ds.length) { el('div', { className: 'p-say' }, out, 'Add at least one underlying form.'); return null; }
+    derivationTable(out, rs, ds, expected);
+    return { rs, ds };
+  };
+  go.onclick = run;
+  save_.onclick = () => { const r = run(); if (r) TS.download(new Blob([derivationTex(r.rs, r.ds)], { type: 'text/x-tex' }), 'derivation.tex'); };
+}
+
+// ---------------------------------------------------------------- practice
+
+const count = skill => Math.min(standing(ledger, skill).count, NEED);
+
+const tallyText = skill => `${PHON_SKILLS[skill].name}: ${count(skill)} of ${NEED}${standing(ledger, skill).passed ? ', passed' : ''}`;
+
+function credit(problem, skill, pass, out, message) {
+  el('div', { className: 'p-say ' + (pass ? 'pass' : 'fail') }, out, message);
+  const newly = record(ledger, [problem], { wordsMatch: true, complete: true, skills: { [skill]: { pass } } }, NEED, Object.keys(PHON_SKILLS));
+  store.save(ledger);
+  const tally = page.querySelector('.p-tally');
+  if (tally) tally.textContent = tallyText(skill);
+  if (newly.length) el('div', { className: 'p-say pass' }, out, `Skill passed: ${newly.map(id => PHON_SKILLS[id].name).join(', ')}`);
+}
+
+const PROBLEMS = [
+  ...SYMBOL_DRILLS.map(s => ({ id: 'sym-' + s, skill: 'symbols', title: SEGMENTS.get(s).name, sound: s })),
+  ...CLASS_DRILLS.map(d => ({ id: d.id, skill: 'natural-classes', title: specText(d.spec), spec: d.spec })),
+  ...DISTRIBUTION.map(p => ({ ...p, skill: 'distribution' })),
+  ...DERIVATION,
+];
+
+function practice(root) {
+  const p = PROBLEMS.find(x => x.id === S.problem);
+  if (!p) return list(root);
+  const same = PROBLEMS.filter(x => x.skill === p.skill);
+  const nav = el('div', { className: 'p-row' }, root);
+  el('button', { type: 'button' }, nav, '← All problems').onclick = () => { S.problem = null; render(); };
+  el('button', { type: 'button' }, nav, 'Next →').onclick = () => { S.problem = same[(same.indexOf(p) + 1) % same.length].id; render(); };
+  el('span', { className: 'muted p-tally' }, nav, tallyText(p.skill));
+  if (p.sound) symbolProblem(root, p);
+  else if (p.spec) classProblem(root, p);
+  else if (p.skill === 'distribution') distributionProblem(root, p);
+  else derivationProblem(root, p);
+}
+
+function list(root) {
+  el('p', { className: 'muted' }, root, `A skill is passed when ${NEED} different problems for it are right. Your record stays in this browser.`);
+  for (const [skill, { name, blurb }] of Object.entries(PHON_SKILLS)) {
+    el('h2', {}, root, `${name}  ${standing(ledger, skill).passed ? '✓ passed' : `${count(skill)} of ${NEED}`}`);
+    el('div', { className: 'muted' }, root, blurb);
+    const items = PROBLEMS.filter(x => x.skill === skill);
+    const done = new Set(ledger.skills[skill]?.items || []);
+    const box = el('div', { className: items[0].sound || items[0].spec ? 'p-row' : 'p-list' }, root);
+    items.forEach((p, i) => {
+      el('button', { type: 'button' }, box, `${done.has(p.id) ? '✓ ' : ''}${p.sound ? i + 1 : p.title}`).onclick = () => { S.problem = p.id; render(); };
+    });
+  }
+}
+
+function symbolProblem(root, p) {
+  el('h2', {}, root, `Type the symbol for: ${p.title}`);
+  const input = el('input', { type: 'text', autocomplete: 'off', spellcheck: false }, root);
+  const out = el('div');
+  const go = () => {
+    out.textContent = '';
+    let got = null;
+    try { const t = segment(input.value); if (t.length === 1 && !t[0].marks) got = t[0].base; } catch (e) { /* not a symbol */ }
+    if (!input.value.trim()) return;
+    credit(p.id, p.skill, got === p.sound, out, got === p.sound ? 'Right.' : got ? `[${got}] is the ${SEGMENTS.get(got).name}. Try again.` : 'That is not one symbol.');
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  el('button', { type: 'button', className: 'strong' }, el('div', { className: 'p-row' }, root), 'Check').onclick = go;
+  root.append(out);
+  keyboard(root);
+  input.focus();
+}
+
+function classProblem(root, p) {
+  el('h2', {}, root, `Pick every English sound that is ${p.title}`);
+  const chosen = new Set();
+  const box = el('div', { className: 'p-row p-sounds ipa' }, root);
+  for (const s of DRILL_INVENTORY) {
+    const b = el('button', { type: 'button' }, box, s);
+    b.onclick = () => { if (chosen.has(s)) chosen.delete(s); else chosen.add(s); b.classList.toggle('on'); };
+  }
+  const out = el('div');
+  el('button', { type: 'button', className: 'strong' }, el('div', { className: 'p-row' }, root), 'Check').onclick = () => {
+    out.textContent = '';
+    const key = classOf(p.spec, DRILL_INVENTORY);
+    const extra = [...chosen].filter(s => !key.includes(s)), missing = key.filter(s => !chosen.has(s)).length;
+    const pass = !extra.length && !missing;
+    credit(p.id, p.skill, pass, out, pass ? 'Right.' : [extra.length ? `Not in the class: ${extra.join(' ')}.` : '', missing ? `${missing} still missing.` : ''].join(' '));
+  };
+  root.append(out);
+}
+
+function distributionProblem(root, p) {
+  const d = (S.drafts[p.id] ||= { verdict: '', allophone: '', rule: '' });
+  el('h2', {}, root, p.title);
+  el('div', { className: 'p-data ipa' }, root, p.data);
+  const choose = (label, key, options) => {
+    const row = el('div', { className: 'p-row' }, root);
+    el('span', {}, row, label);
+    const sel = el('select', { className: 'ipa' }, row);
+    for (const [value, text] of [['', 'choose…'], ...options]) el('option', { value }, sel, text);
+    sel.value = d[key];
+    sel.onchange = () => { d[key] = sel.value; save(); out.textContent = ''; };
+  };
+  choose(`[${p.a}] and [${p.b}] are`, 'verdict', [['contrast', 'separate phonemes'], ['allophones', 'allophones of one phoneme']]);
+  el('p', { className: 'muted' }, root, 'If they are allophones, say which one a rule derives, and write the rule. Leave these if they are separate phonemes.');
+  choose('Derived by rule:', 'allophone', [[p.a, `[${p.a}]`], [p.b, `[${p.b}]`]]);
+  area(root, 'Rule (basic sound → the other)', d.rule, 2, v => { d.rule = v; });
+  const out = el('div');
+  el('button', { type: 'button', className: 'strong' }, el('div', { className: 'p-row' }, root), 'Check').onclick = () => {
+    out.textContent = '';
+    const { words } = parseData(p.data);
+    const truth = analyse(words, p.a, p.b);
+    if (!d.verdict) { el('div', { className: 'p-say' }, out, 'First say whether they are separate phonemes or allophones.'); return; }
+    const contrast = truth.verdict !== 'complementary';
+    if (contrast !== (d.verdict === 'contrast')) {
+      credit(p.id, p.skill, false, out, contrast ? 'Not quite: look for two words that differ only in these sounds.' : 'Not quite: list what comes before and after each sound.');
+      return;
+    }
+    if (contrast) { credit(p.id, p.skill, true, out, 'Right: a minimal pair shows that they contrast.'); return; }
+    const { rules: rs, errors } = parseRules(d.rule);
+    errorsBox(out, errors);
+    if (!d.allophone || !rs.length || errors.length) { el('div', { className: 'p-say' }, out, 'Choose the derived sound and write its rule.'); return; }
+    if (d.allophone !== truth.restricted) { credit(p.id, p.skill, false, out, 'They are allophones, but look at which sound is found in the narrower set of places.'); return; }
+    const basic = d.allophone === p.a ? p.b : p.a;
+    const r = checkAllophony(words, basic, d.allophone, rs);
+    const wrong = r.rows.filter(x => !x.ok).map(x => `/${x.underlying}/ gives [${x.surface}], not [${x.expected}]`);
+    credit(p.id, p.skill, r.pass, out, r.pass ? 'Right: your rule gives every word.' : `The rule does not give every word: ${wrong.slice(0, 3).join('; ')}.`);
+  };
+  root.append(out);
+  keyboard(root);
+}
+
+function derivationProblem(root, p) {
+  el('h2', {}, root, p.title);
+  el('p', {}, root, p.note);
+  table(root, ['underlying', ...p.data.map(() => '')], [[{ head: true, text: 'UR' }, ...p.data.map(x => `/${x[0]}/`)], [{ head: true, text: 'SR' }, ...p.data.map(x => `[${x[1]}]`)]]).rows[0].remove();
+  el('p', { className: 'muted' }, root, RULE_HELP);
+  const rt = area(root, 'Your rules, in order', S.drafts[p.id] || '', 4, v => { S.drafts[p.id] = v; });
+  const row = el('div', { className: 'p-row' }, root);
+  const go = el('button', { type: 'button', className: 'strong' }, row, 'Check');
+  photoButton(row, '📷 Read rules from a photo', 'rules', lines => { S.drafts[p.id] = lines.join('\n'); rt.value = S.drafts[p.id]; });
+  const out = el('div', {}, root);
+  go.onclick = () => {
+    out.textContent = '';
+    const { rules: rs, errors } = parseRules(tidy(S.drafts[p.id] || ''));
+    errorsBox(out, errors);
+    if (!rs.length || errors.length) return;
+    let r;
+    try { r = check(rs, p.data); } catch (e) { errorsBox(out, [e.message]); return; }
+    credit(p.id, p.skill, r.pass, out, r.pass ? 'Right: every form is derived.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} forms are not right yet.`);
+    derivationTable(out, rs, r.rows, r.rows.map(x => x.expected));
+  };
+  keyboard(root);
+}
+
+// ---------------------------------------------------------------- the page
+
+const SECTIONS = { sounds: ['Sounds', sounds], data: ['Phonemes', data], rules: ['Rules', rules], practice: ['Practice', practice] };
+
+function render() {
+  if (!SECTIONS[S.section]) S.section = 'sounds';
+  save();
+  page.textContent = '';
+  const root = el('div', { className: 'p-wrap' }, page);
+  const nav = el('div', { className: 'p-nav' }, root);
+  for (const [id, [name]] of Object.entries(SECTIONS)) {
+    el('button', { type: 'button', className: id === S.section ? 'on' : '' }, nav, name).onclick = () => { S.section = id; S.problem = null; render(); };
+  }
+  if (S.section === 'data' || S.section === 'rules') keyboard(root);
+  SECTIONS[S.section][1](root);
+}
+
+ledger = await store.load();
+render();
+document.getElementById('tab-phon').hidden = false;

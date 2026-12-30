@@ -933,7 +933,7 @@ if (PHOTO_ENDPOINT) {
   for (const id of ['photo-file', 'photo-cam']) $(id).addEventListener('change', e => { readPhoto(e.target.files[0]); e.target.value = ''; });
   stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   stage.addEventListener('drop', e => { if (space) return e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); readPhoto(f); } });
-  document.addEventListener('paste', e => { if (space || document.body.classList.contains('gloss-tab')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); readPhoto(f); } });
+  document.addEventListener('paste', e => { if (space || document.body.matches('.gloss-tab, .phon-tab')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); readPhoto(f); } });
 }
 
 // ------------------------------------------------------------------ inline retyping
@@ -1211,7 +1211,7 @@ function moveSelection(key) {                // arrows walk the tree: up to the 
 function zoomBy(f) { const r = stage.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); }
 function toggleMode() { ui.mode = ui.mode === 'build' ? 'nudge' : 'build'; applyUI(); save(); toast(ui.mode === 'build' ? 'Build: dragging joins and pulls pieces off' : 'Nudge: dragging only slides'); }
 document.addEventListener('keydown', e => {
-  if (document.body.classList.contains('gloss-tab')) return;       // the Glosses tab has its own page
+  if (document.body.matches('.gloss-tab, .phon-tab')) return;       // the Glosses and Phonology tabs have their own pages
   if (document.querySelector('dialog[open]')) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ''));
   const mod = e.ctrlKey || e.metaKey, k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
