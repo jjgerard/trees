@@ -685,6 +685,7 @@ function placeNodeBar() {
   const bar = $('nodebar');
   const f = sel && sel.kind === 'node' && L ? findNode(sel.id) : null;
   const ln = f && L.map.get(String(sel.id));
+  if (adding && selNodeId() !== adding.id) adding = null;    // tapping away also closes the row of pieces
   if (!ln || (gesture && gesture.moved) || armed || editing) { bar.hidden = true; return; }
   bar.hidden = false;
   drawAdd(f);
