@@ -74,7 +74,31 @@ Accounts and classes (phase 6 of `PLAN.md`) can follow any phase and would then 
 
 Phonology came first. Phases 1-3 are on the **Phonology** tab (`features.js`, `phonemics.js`, `rules.js`, `phon-tab.js`), with photo
 reading of IPA and rules (needs the worker redeployed). The shared shell of phase 0 was not built: the tab has its own skill record.
-Not yet done: transcription items, teacher-made phonology assignments, checking the feature table against Hayes's, prosody (phase 6).
+Not yet done: transcription items, teacher-made phonology assignments, prosody (phase 6).
+
+## Alignment with a course using Hayes (checked December 2026)
+
+Hayes's [Linguistics 120A page](https://brucehayes.org/120a/) has the feature spreadsheet (`features.js` now matches it on
+every sound they share) but not the week-by-week schedule. The order below is from Kie Zuraw's
+[Winter 2024 syllabus](https://kiezuraw.com/courses/00_syllabus_Ling120A_W2024.pdf) for the same course, which uses the book.
+
+| Week | Topic | Chapter | On the Phonology tab |
+|---|---|---|---|
+| 1 | Alternations driven by rules | 6 | Partly: rules and derivations; no paradigms to find alternations in |
+| 2-3 | Features and natural classes | 4 | Yes |
+| 3-4 | Phonemes and allophones | 2-3 | Partly: two sounds at a time; little of ch. 3 |
+| 4-5 | Rule interaction | 7 | Yes: two ordering problems |
+| 5 | Morphophonemic analysis, productivity | 8-9 | No: the problems give the underlying forms |
+| 6 | Morphology and syntax | 10 | No |
+| 7 | Syllables | 13 | No |
+| 8 | Stress and syllable weight | 14 | No |
+| 9 | Tone and intonation | 15 | No |
+| 10 | Abstractness, language change | 11-12 | No (not for auto-marking) |
+
+That course grades 50 skills as proficient (one correct answer) or advanced; this tab has 5, passed after 2 problems.
+Its project also asks for a recording and a Praat TextGrid (phase 8).
+
+**Next, in course order:** paradigm problems where the student proposes underlying forms (ch. 6 and 8), then syllables and stress.
 
 ## Decisions needed
 

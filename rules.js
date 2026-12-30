@@ -195,7 +195,8 @@ function changed(seg, spec, vars) {
   }
   Object.assign(want, set);
   for (const [node, deps] of Object.entries(DEPENDENTS)) {
-    if (set[node] === '-') for (const d of deps) if (!(d in set)) want[d] = '0';
+    // a sound with no lips involved is [-round, -labiodental]; other dependents are unspecified
+    if (set[node] === '-') for (const d of deps) if (!(d in set)) want[d] = node === 'labial' ? '-' : '0';
   }
   if (spec.every(([, name]) => featuresOf(seg)[name] === set[name])) return seg;
   let best = null, score = Infinity;

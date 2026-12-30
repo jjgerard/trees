@@ -1,6 +1,7 @@
 // IPA segments and their distinctive features, after the system in Hayes, Introductory Phonology (2009).
 // Pure data and functions. Values are '+', '-' and '0' (unspecified).
-// The table is built from place and manner, so check it against the chart you teach from.
+// The table is built from place and manner and then checked against the spreadsheet on his Linguistics 120A page
+// (brucehayes.org/120a/Features.xlsx, read in December 2026). ɜ is not on that sheet.
 
 export const FEATURES = ['syllabic', 'consonantal', 'sonorant', 'continuant', 'delayed release', 'approximant', 'tap', 'trill',
   'nasal', 'voice', 'spread glottis', 'constricted glottis', 'labial', 'round', 'labiodental', 'coronal', 'anterior',
@@ -43,10 +44,10 @@ function consonant(manner, place, voiced) {
     approximant: pm(['trill', 'tap', 'approximant', 'lateral approximant'].includes(manner)),
     tap: pm(manner === 'tap'), trill: pm(manner === 'trill'), nasal: pm(manner === 'nasal'), voice: pm(voiced),
     'spread glottis': pm(laryngeal && manner === 'fricative'), 'constricted glottis': pm(laryngeal && manner === 'plosive'),
-    labial: pm(labial), round: labial ? '-' : '0', labiodental: labial ? pm(place === 'labiodental') : '0',
+    labial: pm(labial), round: '-', labiodental: pm(place === 'labiodental'),
     coronal: pm(coronal), anterior: coronal ? pm(place === 'dental' || place === 'alveolar') : '0',
     distributed: coronal ? pm(['dental', 'postalveolar', 'palatal'].includes(place)) : '0',
-    strident: coronal ? pm(sibilant && manner !== 'lateral fricative') : place === 'labiodental' && (manner === 'fricative' || manner === 'affricate') ? '+' : '0',
+    strident: coronal ? pm(sibilant) : '0',
     lateral: pm(manner.startsWith('lateral')),
     dorsal: pm(dorsal), high: body[0], low: body[1], front: body[2], back: body[3], tense: '0', long: '-',
   };
@@ -76,7 +77,7 @@ export const VOWELS = [
 function vowel([, , , high, low, front, back, round, tense]) {
   return {
     syllabic: '+', consonantal: '-', sonorant: '+', continuant: '+', 'delayed release': '0', approximant: '+', tap: '-', trill: '-',
-    nasal: '-', voice: '+', 'spread glottis': '-', 'constricted glottis': '-', labial: round, round, labiodental: round === '+' ? '-' : '0',
+    nasal: '-', voice: '+', 'spread glottis': '-', 'constricted glottis': '-', labial: round, round, labiodental: '-',
     coronal: '-', anterior: '0', distributed: '0', strident: '0', lateral: '-', dorsal: '+', high, low, front, back, tense, long: '-',
   };
 }
@@ -100,7 +101,17 @@ for (const v of VOWELS) {
 add('w', { ...consonant('approximant', 'velar', true), labial: '+', round: '+', labiodental: '-', front: '-', back: '+' }, 'voiced labial-velar approximant');
 add('ɥ', { ...consonant('approximant', 'palatal', true), labial: '+', round: '+', labiodental: '-' }, 'voiced labial-palatal approximant');
 add('ɫ', { ...consonant('lateral approximant', 'alveolar', true), dorsal: '+', high: '+', low: '-', front: '-', back: '+' }, 'velarized alveolar lateral approximant');
-for (const s of ['j', 'ɰ']) SEGMENTS.get(s).features.front = s === 'j' ? '+' : '-';
+// where the Hayes chart departs from what place and manner alone would give
+const amend = (s, changes) => Object.assign(SEGMENTS.get(s).features, changes);
+amend('j', { coronal: '-', anterior: '0', distributed: '0', strident: '0', tense: '+' });
+amend('ɥ', { coronal: '-', anterior: '0', distributed: '0', strident: '0', tense: '+' });
+amend('w', { tense: '+' });
+amend('ɰ', { tense: '+' });
+amend('ʔ', { consonantal: '+' });
+amend('ʋ', { consonantal: '-' });
+amend('ɹ', { consonantal: '-', anterior: '-', distributed: '+' });
+amend('ʕ', { 'delayed release': '-' });
+amend('ɫ', { high: '-' });
 
 // ---------------------------------------------------------------- diacritics
 

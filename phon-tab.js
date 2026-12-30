@@ -113,7 +113,7 @@ const picked = new Set();
 let shownSound = 's', query = '';
 
 function sounds(root) {
-  el('p', { className: 'muted' }, root, 'Click sounds to see their features; pick several to ask whether they form a natural class. Features follow Hayes, Introductory Phonology; check them against the chart you teach from.');
+  el('p', { className: 'muted' }, root, 'Click sounds to see their features; pick several to ask whether they form a natural class. Features follow the chart for Hayes, Introductory Phonology.');
   const q = el('input', { type: 'text', value: query, placeholder: 'Find sounds by feature, e.g. [+voice, -continuant]' }, root);
   const buttons = new Map();
   const soundButton = (cell, s) => {
