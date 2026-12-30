@@ -1,4 +1,4 @@
-// Assignments for the Marking tab: pure functions (no DOM), tested with `node --test`.
+// Assignments in the old one-list format, still read by courses: pure functions (no DOM), tested with `node --test`.
 // An assignment is { format: 'trees-assignment', version: 1, title, need, items: [{ sentence, keys: [bracketing, ...] }] };
 // `need` is how many different sentences a skill has to be right in to be passed.
 // The words a student is given come from the first key; further keys are other accepted answers over the same words.

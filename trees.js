@@ -657,7 +657,7 @@ function drawAdd(f) {
   const own = !f.n.word && /^(.+?)(P|′|'|\^0|⁰)$/.exec(f.n.label);
   const cat = own && own[1] !== 'X' ? own[1] : catOf(), zero = ui.zero ? '⁰' : '';
   const choices = [['xp', cat + 'P'], ['xbar', cat + '′'], ['head', cat + zero], ['label', 'other…']];
-  if (!adding.up && !space) choices.push(['word', 'word']);        // on the Marking tab the words are given
+  if (!adding.up && !space) choices.push(['word', 'word']);        // under Teaching the words are given
   for (const [kind, text] of choices) {
     const b = document.createElement('button');
     b.textContent = text; b.dataset.add = kind;
@@ -1254,7 +1254,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.altKey) return;
-  if (k === 'Tab' && !space) { e.preventDefault();     // on the Marking tab, Tab just moves about the page as usual
+  if (k === 'Tab' && !space) { e.preventDefault();     // under Teaching, Tab just moves about the page as usual
     if (e.shiftKey) opWrap(id); else opAddChild(id); }          // Tab: daughter, Shift+Tab: mother
   else if (k === 'F1') { e.preventDefault(); opAddChild(id); }                                      // as in TreeForm: F1 down,
   else if (k === 'F2') { e.preventDefault(); opWrap(id); }                                          // F2 up

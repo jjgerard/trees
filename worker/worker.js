@@ -56,7 +56,7 @@ Worked example. For a photo of
 reply:
 {"examples":[{"src":"Pisica {a urmărit} câinele înainte de ? {a alerga} afară.","gloss":"{the cat} chased {the dog} before of {} {to run} outside","trans":""}]}`;
 
-// Phonology: transcriptions and rules are read into the plain-text forms the Phonology tab understands.
+// Phonology: transcriptions and rules are read into the plain-text forms those pages understand.
 const IPA_PROMPT = `You are reading a photo of phonetic or phonemic transcriptions, typically a data set from a phonology problem (printed or handwritten). Reply with JSON and NOTHING else (no explanation, no code fence): {"lines":["..."]}
 
 Rules:
