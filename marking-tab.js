@@ -298,7 +298,7 @@ async function readPictures(pictures, count) {
         say(`Waiting a moment before picture ${i + 1}…`);              // the reader limits how fast pictures come
         await new Promise(done => setTimeout(done, 20000));
       }
-      if (TS.account?.refused(r.status)) { count.notes.push('Pictures were not read: sign in with a subscription and import them again.'); break; }
+      if (TS.account?.refused(r.status, d.error)) { count.notes.push('Pictures were not read: sign in with a subscription and import them again.'); break; }
       if (!r.ok || !d.tree) wait({ sentence: p.name, why: d.error || 'Could not read this picture.' });
       else importTree(d.tree, !!(d.arrows || []).length, count, p.name);
     } catch (e) { wait({ sentence: p.name, why: 'Could not read this picture.' }); }

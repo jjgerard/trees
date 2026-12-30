@@ -899,7 +899,7 @@ async function readPhoto(file) {
     const r = await fetch(PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', ...window.TreeStudio.account?.headers() },
       body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
     const d = await r.json().catch(() => ({}));
-    if (window.TreeStudio.account?.refused(r.status)) return;
+    if (window.TreeStudio.account?.refused(r.status, d.error)) return;
     if (!r.ok || !d.tree) { toast(d.error || 'Could not read that photo'); return; }
     if (!ui.text && !isNarrow()) { ui.text = true; applyUI(); save(); }   // on a phone the text box is a popup: leave the tree in view
     srcEl.value = d.tree;

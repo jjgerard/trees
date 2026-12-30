@@ -11,7 +11,7 @@ function d1() {
   return { prepare: sql => ({ bind: (...a) => ({
     first: async () => db.prepare(sql).get(...a) || null,
     all: async () => ({ results: db.prepare(sql).all(...a) }),
-    run: async () => db.prepare(sql).run(...a),
+    run: async () => ({ meta: { changes: db.prepare(sql).run(...a).changes } }),
   }) }) };
 }
 
@@ -19,8 +19,8 @@ const SITE = 'https://site.example';
 const jwt = claims => 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.y';
 const hash = async s => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).toString('hex');
 function setup(extra = {}) {
-  const paypal = { subs: new Map(), signature: 'SUCCESS', cancelled: [] }, idp = { claims: {} };
-  const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_INSTRUCTOR: 'P-1', PAYPAL_PLAN_INDIVIDUAL: 'P-2',
+  const paypal = { subs: new Map(), orders: new Map(), signature: 'SUCCESS', cancelled: [], captured: 0 }, idp = { claims: {} }, ai = { reply: '[NP [N cat]]' };
+  const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_INSTRUCTOR: 'P-1', PAYPAL_PLAN_LOW: 'P-2', PAYPAL_PLAN_MEDIUM: 'P-3', PHOTOS_LOW: '2', PACK_PRICE: '2.00', PACK_PHOTOS: '3',
     GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's', MS_CLIENT_ID: 'm', MS_CLIENT_SECRET: 's', FREE_ACCOUNTS: 'free@uni.example', ...extra };
   globalThis.fetch = async (url, o = {}) => {
     const reply = (x, status = 200) => new Response(JSON.stringify(x), { status });
@@ -35,7 +35,10 @@ function setup(extra = {}) {
     }
     if (path.endsWith('/cancel')) { const id = path.split('/').at(-2); paypal.cancelled.push(id); paypal.subs.get(id).status = 'CANCELLED'; return new Response(null, { status: 204 }); }
     if (path.startsWith('/v1/billing/subscriptions/')) return reply(paypal.subs.get(path.split('/').at(-1)));
-    if (url === 'https://api.anthropic.com/v1/messages') return reply({ content: [{ type: 'text', text: '[NP [N cat]]' }] });
+    if (url === 'https://api.anthropic.com/v1/messages') return reply({ content: [{ type: 'text', text: ai.reply }] });
+    if (path === '/v2/checkout/orders') { const id = 'O' + (paypal.orders.size + 1); paypal.orders.set(id, 'CREATED'); return reply({ id, links: [{ rel: 'approve', href: 'https://paypal.example/pay/' + id }] }, 201); }
+    if (path.endsWith('/capture')) { const id = path.split('/').at(-2); paypal.orders.set(id, 'COMPLETED'); paypal.captured++; return reply({ status: 'COMPLETED', purchase_units: [{ payments: { captures: [{ status: 'COMPLETED' }] } }] }, 201); }
+    if (path.startsWith('/v2/checkout/orders/')) { const status = paypal.orders.get(path.split('/').at(-1)); return reply({ status, purchase_units: [{ payments: { captures: [{ status }] } }] }); }
     throw new Error('unexpected ' + url);
   };
   const call = async (path, { body, token, method = body ? 'POST' : 'GET', headers = {} } = {}) => {
@@ -54,9 +57,9 @@ function setup(extra = {}) {
     return code === 'failed' ? null : (await call('/auth/finish', { body: { code, verifier: finishWith } })).token || null;
   };
   const photo = token => call('/', { body: { image: 'AAAA', media_type: 'image/jpeg' }, token });
-  const webhook = id => worker.fetch(new Request('https://w.example/paypal-webhook', { method: 'POST',
-    body: JSON.stringify({ event_type: 'BILLING.SUBSCRIPTION.UPDATED', resource: { id } }) }), env);
-  return { env, paypal, call, visit, photo, signIn, webhook };
+  const webhook = (id, event_type = 'BILLING.SUBSCRIPTION.UPDATED') => worker.fetch(new Request('https://w.example/paypal-webhook', { method: 'POST',
+    body: JSON.stringify({ event_type, resource: { id } }) }), env);
+  return { env, paypal, ai, call, visit, photo, signIn, webhook };
 }
 const soon = () => new Date(Date.now() + 30 * 864e5).toISOString();
 
@@ -159,7 +162,7 @@ test('an instructor’s licence covers the students who use their link, up to th
   const me = await s.call('/me', { token: student });
   assert.deepEqual([me.subscribed, me.plan, me.teacher, me.class], [true, null, 'free@uni.example', null]);
   assert.equal((await s.call('/join', { token: second, body: { code } })).status, 403);          // full
-  for (const want of [200, 200, 429]) assert.equal((await s.photo(student)).status, want);       // daily limit
+  for (const want of [200, 200, 402]) assert.equal((await s.photo(student)).status, want);       // daily limit
   s.env.FREE_ACCOUNTS = '';                                                                       // the licence ends
   assert.equal((await s.photo(student)).status, 402);
   s.env.FREE_ACCOUNTS = 'free@uni.example';
@@ -168,15 +171,53 @@ test('an instructor’s licence covers the students who use their link, up to th
   assert.notEqual((await s.call('/me', { token: teacher })).class.code, code);
 });
 
-test('an individual subscription is for that person only', async () => {
+test('a flat rate is for that person only', async () => {
   const s = setup(), researcher = await s.signIn(), student = await s.signIn({ claims: { sub: 's', email: 's@uni.example' } });
   assert.equal((await s.call('/checkout', { token: researcher, body: {} })).status, 400);
-  await s.call('/checkout', { token: researcher, body: { plan: 'individual' } });
+  await s.call('/checkout', { token: researcher, body: { plan: 'low' } });
   assert.equal(s.paypal.subs.get('I-1').plan_id, 'P-2');
   Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE', billing_info: { next_billing_time: soon() } });
   const me = await s.call('/me', { token: researcher });
-  assert.deepEqual([me.subscribed, me.plan, me.class], [true, 'individual', null]);
+  assert.deepEqual([me.subscribed, me.plan, me.class], [true, 'low', null]);
   assert.equal((await s.photo(researcher)).status, 200);
   assert.equal((await s.photo(student)).status, 402);
   assert.equal((await s.call('/checkout', { token: researcher, body: { plan: 'instructor' } })).status, 409);
+});
+
+test('a flat rate gives so many photos a month, then bought ones are used; failures are not counted', async () => {
+  const s = setup(), token = await s.signIn();
+  await s.call('/checkout', { token, body: { plan: 'low' } });
+  Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE' });
+  assert.equal((await s.call('/me', { token })).left, 2);
+  s.ai.reply = 'NOTREE';
+  assert.equal((await s.photo(token)).status, 422);
+  assert.equal((await s.call('/me', { token })).left, 2);                    // not counted
+  s.ai.reply = '[NP [N cat]]';
+  for (const want of [200, 200, 402]) assert.equal((await s.photo(token)).status, want);
+  assert.match((await s.call('/buy', { token, body: {} })).url, /pay\/O1/);
+  s.paypal.orders.set('O1', 'APPROVED');
+  assert.equal((await s.call('/collect', { token, body: { order: 'O1' } })).status, 200);
+  await s.call('/collect', { token, body: { order: 'O1' } });                // told twice
+  assert.equal((await s.webhook('O1', 'CHECKOUT.ORDER.APPROVED')).status, 200);
+  assert.deepEqual([(await s.call('/me', { token })).credits, s.paypal.captured], [3, 1]);
+  for (const want of [200, 200, 200, 402]) assert.equal((await s.photo(token)).status, want);
+});
+
+test('a student can pay per photo, and nobody can collect another’s purchase', async () => {
+  const s = setup(), kim = await s.signIn(), lee = await s.signIn({ claims: { sub: 'lee', email: 'lee@uni.example' } });
+  await s.call('/buy', { token: kim, body: {} });
+  s.paypal.orders.set('O1', 'APPROVED');
+  assert.equal((await s.call('/collect', { token: lee, body: { order: 'O1' } })).status, 404);
+  assert.equal((await s.call('/collect', { token: kim, body: { order: 'O1' } })).status, 200);
+  assert.equal((await s.photo(kim)).status, 200);
+});
+
+test('a student who has a plan of their own still uses the free class place first', async () => {
+  const s = setup(), teacher = await s.signIn({ claims: { sub: 't', email: 'free@uni.example' } }), student = await s.signIn();
+  await s.call('/checkout', { token: student, body: { plan: 'low' } });
+  Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE' });
+  const { code } = (await s.call('/me', { token: teacher })).class;
+  await s.call('/join', { token: student, body: { code } });
+  assert.equal((await s.photo(student)).status, 200);
+  assert.equal((await s.call('/me', { token: student })).left, 2);
 });

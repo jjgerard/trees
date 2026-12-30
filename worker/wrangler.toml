@@ -10,15 +10,25 @@ MODEL = "claude-sonnet-5-5"
 REQUIRE_SUBSCRIPTION = "false"
 SITE_URL = "https://jjgerard.github.io/trees/"
 PRICE_INSTRUCTOR = ""               # as shown to people, e.g. "£60 a year"
-PRICE_INDIVIDUAL = ""               # the researchers' plan, e.g. "£25 a year"
+PRICE_LOW = ""                      # the three flat rates for one person, e.g. "£2 a month"
+PRICE_MEDIUM = ""
+PRICE_HIGH = ""
+PHOTOS_LOW = "20"                   # photos a month on each
+PHOTOS_MEDIUM = "100"
+PHOTOS_HIGH = "500"
+PACK_PRICE = ""                     # pay per photo: the price of a bundle, e.g. "2.00"; empty = not offered
+PACK_CURRENCY = "GBP"
+PACK_PHOTOS = "10"                  # photos in a bundle
 CLASS_SEATS = "100"                 # students per instructor
-DAILY_PHOTOS = "30"                 # per person
+DAILY_PHOTOS = "30"                 # per person, on an instructor licence or in a class
 MS_CLIENT_ID = ""                   # from the Microsoft Entra app registration
 GOOGLE_CLIENT_ID = ""               # from the Google Cloud OAuth client
 MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
 PAYPAL_ENV = "sandbox"              # "live" once tested
 PAYPAL_PLAN_INSTRUCTOR = ""         # printed by make-plan.mjs; a plan left empty is not offered
-PAYPAL_PLAN_INDIVIDUAL = ""
+PAYPAL_PLAN_LOW = ""
+PAYPAL_PLAN_MEDIUM = ""
+PAYPAL_PLAN_HIGH = ""
 PAYPAL_WEBHOOK_ID = ""
 # secrets, set with `wrangler secret put`, never written here: MS_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, PAYPAL_CLIENT_ID, PAYPAL_SECRET, FREE_ACCOUNTS
 

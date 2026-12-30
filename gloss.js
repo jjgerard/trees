@@ -488,7 +488,7 @@ async function readPhoto(file) {
     const r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', ...TS.account?.headers() },
       body: JSON.stringify({ image, media_type: 'image/jpeg', mode: 'gloss' }) });
     const d = await r.json().catch(() => ({}));
-    if (TS.account?.refused(r.status)) return;
+    if (TS.account?.refused(r.status, d.error)) return;
     if (!Array.isArray(d.examples)) {
       // an older worker only knows trees and answers "No tree found": say what is really wrong
       toast(!d.error ? 'Could not read that photo' : /tree/i.test(d.error) ? 'The photo service needs updating to read glosses (see worker/README.md).' : d.error);

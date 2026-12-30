@@ -21,10 +21,14 @@ After changing `worker.js` run `wrangler deploy` again. Until you do, the tree p
 ## Accounts and subscriptions (optional)
 
 Turns the three photo features (photo to tree, photo to gloss, pictures in an assignment import) into licensed features.
-There are two plans. An **instructor licence**: their students use it free, through a class link shown in the instructor's
-Account window. An **individual subscription**, meant for researchers: that one person only. (Nothing can tell a
-researcher from a student, so the difference rests on the price and the wording.) Until someone has one of these, or a
-class link, the photo buttons are hidden from them.
+What can be sold (each is offered only once its price or plan id is filled in):
+
+- **Instructor licence:** the instructor's students use it free, through a class link shown in the Account window.
+- **Low, medium and high use:** flat monthly rates for one person, `PHOTOS_LOW` / `MEDIUM` / `HIGH` photos a calendar month.
+- **Pay per photo:** a bundle of `PACK_PHOTOS` bought once (`PACK_PRICE`), used after any plan allowance.
+
+Anyone, students included, can buy the individual options. Until someone has one, or a class link, the photo buttons are
+hidden from them.
 Drawing, glosses and marking stay free with no account. A licence covers `CLASS_SEATS` students, and each account can
 read `DAILY_PHOTOS` photos a day: between them that is the most one licence can cost you, so set the price with it in mind.
 Nothing changes until `REQUIRE_SUBSCRIPTION` is `"true"`, so do
@@ -60,20 +64,22 @@ wrangler secret put PAYPAL_CLIENT_ID
 wrangler secret put PAYPAL_SECRET
 ```
 
-Make each plan (`instructor` or `individual`, price, currency, `MONTH` or `YEAR`), with the same ID and secret in your terminal's
-environment, and copy the line each prints into `wrangler.toml`. A plan you leave empty is not offered.
+Make each subscription plan (`instructor`, `low`, `medium`, `high`; price, currency, `MONTH` or `YEAR`), with the same ID and
+secret in your terminal's environment, and copy the line each prints into `wrangler.toml`. A plan left empty is not offered.
+
+```bash
+PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox low 2.00 GBP MONTH
+```
 
 ```bash
 PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox instructor 60.00 GBP YEAR
 ```
 
-```bash
-PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox individual 25.00 GBP YEAR
-```
+Pay per photo needs no plan: just set `PACK_PRICE`.
 
-In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events and *Payment sale completed*; put its ID in `PAYPAL_WEBHOOK_ID`.
+In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events, *Payment sale completed*, *Payment capture completed* and *Checkout order approved*; put its ID in `PAYPAL_WEBHOOK_ID`.
 
-**4. Switch on:** set `PRICE_INSTRUCTOR` and `PRICE_INDIVIDUAL`, set `REQUIRE_SUBSCRIPTION = "true"`, then `wrangler deploy`. Test with a sandbox buyer account.
+**4. Switch on:** set the `PRICE_…` values, set `REQUIRE_SUBSCRIPTION = "true"`, then `wrangler deploy`. Test with a sandbox buyer account.
 To go live: repeat step 3 with the *Live* app, set `PAYPAL_ENV = "live"`, and deploy again.
 
 **Free instructor licences** for yourself or testers (their students are covered too): `wrangler secret put FREE_ACCOUNTS`, a comma-separated list of account IDs (shown in the Account window) or of email addresses proven by Google or an emailed code.
