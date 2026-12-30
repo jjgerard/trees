@@ -72,6 +72,10 @@ if (location.hash !== '#home' && (location.hash.length > 1 && !/^#(try|plans|pho
   .card { border-top: 5px solid var(--c, var(--line)); }
   .card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(4,22,47,.13); }
   .icon { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; background: var(--c); color: #fff; font: 700 27px "Times New Roman", Times, serif; }
+  /* the whole card opens its link: the button's click area is stretched over the card (so the button must not move) */
+  .card { position: relative; }
+  .card a.btn::after { content: ""; position: absolute; inset: -5px 0 0; border-radius: 12px; }
+  .card a.btn:hover { transform: none; }
   #plans .cards .card:nth-child(1) { --c: #1f9d72; } #plans .cards .card:nth-child(2) { --c: #5b6ee1; }
   #plans .cards .card:nth-child(3) { --c: #e0527a; } #plans .cards .card:nth-child(4) { --c: #d98a0b; }
 </style>

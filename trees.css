@@ -435,6 +435,10 @@ body.teach-tab.tree-q #btn-undo, body.teach-tab.tree-q #btn-redo, body.teach-tab
 button.p-quiet, .p-wrap button.p-quiet { border-color: transparent; background: transparent; color: var(--muted); text-decoration: underline; }
 .p-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
 .p-wrap .p-card button.p-title { border: 0; background: none; padding: 0; font-size: 17px; font-weight: 600; color: var(--accent); text-align: left; text-decoration: underline; }
+/* the whole card opens what its title does: the title's click area is stretched over the card */
+.p-card:has(> button.p-title) { position: relative; cursor: pointer; }
+.p-card:has(> button.p-title):hover { border-color: var(--accent); }
+.p-card > button.p-title::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
 .p-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: stretch; }
 .p-grid .p-card { margin: 0; }
 .p-wrap progress { width: 140px; height: 8px; accent-color: #2e7d32; }
