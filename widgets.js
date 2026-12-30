@@ -1,6 +1,8 @@
 // Small DOM pieces shared by the IPA tool and the question screens: the IPA keyboard, photo reading, tables, menus,
 // and the drawings of syllables and tone tiers.
-import { SEGMENTS, DIACRITICS } from './features.js';
+import { SEGMENTS } from './features.js';
+import { PLACES, PULMONIC, NON_PULMONIC, OTHER, VOWEL_SPOTS, SUPRASEGMENTALS, DIACRITIC_KEYS, TONES, SHORTCUTS,
+  keyName, shortcutFor, shortcutKey } from './ipa-chart.js';
 import { STRESS_RULES } from './prosody.js';
 import { TONE_CHOICES } from './tone.js';
 
@@ -25,18 +27,106 @@ export function insert(text) {
   f.focus();
 }
 
+const isMark = k => /^\p{M}$/u.test(k);
+
+function key(parent, k, name) {
+  const how = shortcutFor(k);
+  const b = el('button', { type: 'button', className: 'ipa', title: [name || SEGMENTS.get(k)?.name, how].filter(Boolean).join(' · ') }, parent, isMark(k) ? '◌' + k : k);
+  if (name) b.setAttribute('aria-label', name);
+  b.addEventListener('mousedown', e => e.preventDefault());            // the box keeps its cursor
+  b.onclick = () => insert(k);
+  return b;
+}
+
+function part(parent, title) {
+  const d = el('div', { className: 'kb-part' }, parent);
+  el('h4', {}, d, title);
+  return d;
+}
+
+function labelled(parent, items) {
+  const d = el('div', { className: 'kb-list' }, parent);
+  for (const [k, name] of items) {
+    const row = el('div', { className: 'kb-item' }, d);
+    key(row, k, name);
+    el('span', {}, row, name);
+  }
+}
+
+function consonants(parent) {
+  const t = el('table', { className: 'kb-cons' }, el('div', { className: 'p-scroll' }, parent));
+  const head = el('tr', {}, t);
+  el('th', {}, head);
+  for (const p of PLACES) el('th', {}, head, p);
+  for (const [manner, cells] of PULMONIC) {
+    const tr = el('tr', {}, t);
+    el('th', {}, tr, manner);
+    for (const [a, b, span, shade] of cells) {
+      const td = el('td', { colSpan: span, className: shade === 'all' ? 'no' : shade === 'r' ? 'half' : '' }, tr);
+      if (shade === 'all') continue;
+      const pair = el('div', { className: 'kb-pair' }, td);
+      for (const k of [a, b]) { const slot = el('span', {}, pair); if (k) key(slot, k); }
+    }
+  }
+}
+
+function vowels(parent) {
+  const box = el('div', { className: 'kb-vowels' }, el('div', { className: 'p-scroll' }, parent));
+  box.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M9 7H90V93H50ZM23 36H90M37 66H90M51 7L67 93"/></svg>';
+  for (const [text, x, y] of [['Front', 9, 0], ['Central', 51, 0], ['Back', 90, 0]]) el('small', { style: `left:${x}%;top:${y}%` }, box, text);
+  for (const [text, y] of [['Close', 7], ['Close-mid', 36], ['Open-mid', 66], ['Open', 93]]) el('small', { className: 'side', style: `top:${y}%` }, box, text);
+  const plot = el('div', { className: 'kb-plot' }, box);
+  plot.append(box.querySelector('svg'), ...box.querySelectorAll('small'));
+  for (const [pair, x, y] of VOWEL_SPOTS) {
+    const spot = el('span', { className: 'kb-spot', style: `left:${x}%;top:${y}%` }, plot);
+    for (const k of pair) key(spot, k);
+  }
+}
+
+// The keyboard is the IPA chart. `extra` are keys a question wants to hand first.
 export function keyboard(parent, extra = [], open = false) {
   const d = el('details', { className: 'p-kb', open }, parent);
   el('summary', {}, d, 'IPA keyboard');
-  const row = el('div', { className: 'p-keys' }, d);
-  const keys = [...extra, ...[...SEGMENTS.keys()].filter(s => !/^[a-z]$/.test(s)), 'ː', 'ˈ', 'ˌ', ...Object.keys(DIACRITICS).filter(m => !'\u030A\u030D'.includes(m) && m !== 'ː')];
-  for (const k of keys) {
-    const mark = DIACRITICS[k];
-    const b = el('button', { type: 'button', title: mark ? mark.name : SEGMENTS.get(k)?.name || '' }, row, mark && /\p{M}/u.test(k) ? '◌' + k : k);
-    b.addEventListener('mousedown', e => e.preventDefault());          // the box keeps its cursor
-    b.onclick = () => insert(k);
+  el('p', { className: 'muted' }, d, 'Click a symbol, or type it with Alt (Option on a Mac): hold Alt and tap the key again for the next one. Alt+E gives ə, and tapped twice ɛ. Point at a symbol to see its shortcut.');
+  if (extra.length) { const row = el('div', { className: 'p-keys' }, d); for (const k of extra) key(row, k); }
+  consonants(part(d, 'Consonants (pulmonic)'));
+  const two = el('div', { className: 'kb-cols' }, d);
+  const np = part(two, 'Consonants (non-pulmonic)');
+  for (const [title, items] of NON_PULMONIC) { el('h5', {}, np, title); const row = el('div', { className: 'p-keys' }, np); for (const [k, name] of items) key(row, k, name); }
+  vowels(part(two, 'Vowels'));
+  labelled(part(two, 'Other symbols'), OTHER);
+  labelled(part(two, 'Suprasegmentals'), SUPRASEGMENTALS);
+  labelled(part(d, 'Diacritics'), DIACRITIC_KEYS);
+  const tones = part(d, 'Tones and word accents');
+  for (const [title, items] of TONES) { el('h5', {}, tones, title); labelled(tones, items); }
+  const list = el('details', {}, d);
+  el('summary', {}, list, 'All shortcuts');
+  const t = el('table', { className: 'p-table' }, list);
+  for (const [k, symbols] of Object.entries(SHORTCUTS).sort(([x], [y]) => x.localeCompare(y))) {
+    const tr = el('tr', {}, t);
+    el('th', {}, tr, keyName(k));
+    el('td', { className: 'ipa' }, tr, [...symbols].map(c => (isMark(c) ? '◌' + c : c)).join('  '));
   }
+  el('p', { className: 'muted kb-credit' }, d, 'Chart layout after the IPA Chart, © International Phonetic Association, CC BY-SA.');
 }
+
+// Alt+letter in any box. Holding Alt and tapping the same key swaps the symbol for the next one.
+let cycle = null;                     // { field, k, i, at, length }
+document.addEventListener('keydown', e => {
+  const f = e.target;
+  if (!e.altKey || e.ctrlKey || e.metaKey || !f.matches?.('textarea, input:not([type]), input[type=text], input[type=search]') || f.readOnly) return;
+  const k = shortcutKey(e), list = k && SHORTCUTS[k] ? [...SHORTCUTS[k]] : null;
+  if (!list) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  const again = cycle && cycle.field === f && cycle.k === k && f.selectionStart === cycle.at + cycle.length && f.selectionEnd === f.selectionStart;
+  const i = again ? (cycle.i + 1) % list.length : 0;
+  const at = again ? cycle.at : f.selectionStart;
+  f.setRangeText(list[i], at, f.selectionEnd, 'end');
+  cycle = { field: f, k, i, at, length: list[i].length };
+  f.dispatchEvent(new Event('input', { bubbles: true }));
+}, true);
+document.addEventListener('keyup', e => { if (e.key === 'Alt') { if (cycle) e.preventDefault(); cycle = null; } }, true);
 
 export function area(parent, label, value, rows, onInput) {
   const l = el('label', { className: 'f' }, parent);
