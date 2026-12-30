@@ -1,0 +1,346 @@
+// The one question format. Everything a student answers is { id, type, ...content and key }; every answer is checked here.
+// Pure (no DOM), so the page, the tests and the server mark with the same code.
+import { SKILLS as TREE_SKILLS, mark, parseBracket } from './marking.js?v=4';
+import { keyProblems, wordsOf, plainText, MAX_KEYS, MAX_TEXT } from './assignment.js?v=5';
+import { segment, SEGMENTS, classOf, specText, tidy } from './features.js?v=1';
+import { parseRules, check as checkRules, checkParadigm, morpheme } from './rules.js?v=1';
+import { parseData, analyse, checkAllophony } from './phonemics.js?v=1';
+import { ONSETS, checkSyllables, checkStress, syllabify, STRESS_RULES } from './prosody.js?v=1';
+import { checkTone, checkLines, syllablesOf, parseMelody, TONE_CHOICES } from './tone.js?v=1';
+import { PHON_SKILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
+import { parse as parseFormula, parseType, sameType, equivalent, typecheck, showType, truth, compose } from './semantics.js?v=1';
+import { MODEL, LEXICON } from './sem-content.js?v=1';
+
+export const SUBJECTS = { syntax: 'Syntax', phonetics: 'Phonetics', phonology: 'Phonology', semantics: 'Semantics' };
+
+export const SKILLS = {
+  ...TREE_SKILLS,
+  symbols: PHON_SKILLS.symbols,
+  'natural-classes': PHON_SKILLS['natural-classes'],
+  transcription: { name: 'Transcription', blurb: 'Write an English word in IPA.' },
+  ...Object.fromEntries(Object.entries(PHON_SKILLS).filter(([id]) => !['symbols', 'natural-classes'].includes(id))),
+  'sem-types': { name: 'Semantic types', blurb: 'e, t, and functions between them.' },
+  'sem-truth': { name: 'Truth in a model', blurb: 'Is a sentence true in the situation described?' },
+  'sem-lambda': { name: 'Lambda expressions', blurb: 'Write the meaning of a word or phrase.' },
+  'sem-compose': { name: 'Composition', blurb: 'Work out the type at each node and what the sentence means.' },
+};
+
+const bad = why => { throw new Error(why); };
+const text = (v, max = MAX_TEXT) => (typeof v === 'string' && v.trim() && v.length <= max ? v : bad('Something is missing or too long.'));
+const list = (v, min, max) => (Array.isArray(v) && v.length >= min && v.length <= max ? v : bad(`Give between ${min} and ${max} entries.`));
+const result = (pass, skill, message, detail) => ({ pass, skills: { [skill]: pass }, message, detail });
+// not marked: something is not filled in, so the try is not counted
+const unready = message => ({ unready: true, pass: false, skills: {}, message });
+const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+// "[ˈkʰæt]", "/kæt/" and "kæt" are the same transcription; so are g and ɡ, and an affricate with or without its tie.
+export const plainIpa = s => String(s).normalize('NFD').replace(/[\s/[\]ˈˌ.ʰ\u0361\u035C\u0329\u030D-]/g, '').replace(/g/g, 'ɡ').replace(/r/g, 'ɹ').replace(/ɚ/g, 'əɹ').replace(/ɝ/g, 'ɜɹ').replace(/:/g, 'ː');
+
+export const sentenceOf = key => plainText(wordsOf(key).join(' '));
+
+export const TYPES = {
+  tree: {
+    subject: 'syntax', name: 'Draw a syntax tree', about: 'Students build the tree for a sentence.',
+    title: q => q.sentence,
+    validate(q) {
+      const keys = list(q.keys, 1, MAX_KEYS).map(k => text(k));
+      const words = keys.map(k => wordsOf(k).join(' ').toLowerCase());
+      if (!words[0] || words.some(w => w !== words[0])) bad('The accepted answers are not over the same words.');
+      return { sentence: text(q.sentence || sentenceOf(keys[0]), 300), keys };
+    },
+    // answer: { tree: bracketing } or { pieces: number }
+    check(q, a) {
+      if (!a || !a.tree) return unready(a?.pieces > 1 ? `There are ${a.pieces} separate pieces on the page. Drag them together until everything is joined into one tree.` : 'Build the tree first: click a word, then click a part to put it above the word.');
+      let r;
+      try { r = mark(a.tree, q.keys); } catch (e) { return unready('That tree could not be read.'); }
+      if (!r.wordsMatch) return unready(`The words should read “${sentenceOf(q.keys[0])}”, left to right. Check their order.`);
+      const skills = Object.fromEntries(Object.entries(r.skills).filter(([, k]) => k.tested).map(([id, k]) => [id, k.pass]));
+      const unlabelled = /\[X[\u2070⁰0'′P^{} ]/.test(a.tree + ' ') || /\[(X|XP|X'|X′|X⁰|X0)[\s\]]/.test(a.tree);
+      const message = r.complete ? 'Everything is right.'
+        : unlabelled ? 'Some pieces are still labelled X. Click the piece, then click its category (N, V, D…) on the left.'
+          : 'Not yet. The red parts of your tree and the notes show where to look.';
+      return { pass: r.complete, skills, message, detail: { nodes: r.nodes, hints: r.hints } };
+    },
+  },
+
+  symbol: {
+    subject: 'phonetics', name: 'Which symbol is it?', about: 'Students see a description and give the IPA symbol.',
+    title: q => SEGMENTS.get(q.sound)?.name || q.sound,
+    validate: q => ({ sound: SEGMENTS.has(q.sound) ? q.sound : bad('Choose a sound from the chart.') }),
+    check(q, a) {
+      if (!String(a || '').trim()) return unready('Type one symbol first.');
+      let got = null;
+      try { const t = segment(a.trim()); if (t.length === 1 && !t[0].marks) got = t[0].base; } catch (e) { /* not a symbol */ }
+      return result(got === q.sound, 'symbols', got === q.sound ? 'Right.' : got ? `[${got}] is the ${SEGMENTS.get(got).name}. Try again.` : 'That is not one IPA symbol. Use the keyboard below.');
+    },
+  },
+
+  class: {
+    subject: 'phonetics', name: 'Pick a natural class', about: 'Students choose every English sound with the features you give.',
+    title: q => specText(q.spec),
+    validate(q) {
+      const spec = list(q.spec, 1, 8).map(x => (Array.isArray(x) && x.length === 2 ? [String(x[0]), String(x[1])] : bad('Choose features.')));
+      if (!classOf(spec, DRILL_INVENTORY).length) bad('No English sound has that set of features.');
+      return { spec };
+    },
+    check(q, a) {
+      const chosen = Array.isArray(a) ? a : [];
+      if (!chosen.length) return unready('Click the sounds that belong, then press Check.');
+      const key = classOf(q.spec, DRILL_INVENTORY);
+      const extra = chosen.filter(s => !key.includes(s)), missing = key.filter(s => !chosen.includes(s)).length;
+      const pass = !extra.length && !missing;
+      return result(pass, 'natural-classes', pass ? 'Right.' : [extra.length ? `Not in the class: ${extra.join(' ')}.` : '', missing ? `${count(missing, 'sound')} still missing.` : ''].join(' ').trim());
+    },
+  },
+
+  transcribe: {
+    subject: 'phonetics', name: 'Transcribe a word', about: 'Students write an English word in IPA. You list the answers you accept.',
+    title: q => `Transcribe “${q.word}”`,
+    validate: q => ({ word: text(q.word, 60), accepted: list(q.accepted, 1, 12).map(x => text(x, 60)) }),
+    check(q, a) {
+      const got = plainIpa(a || '');
+      if (!got) return unready('Type your transcription first.');
+      const keys = q.accepted.map(plainIpa);
+      if (keys.includes(got)) return result(true, 'transcription', 'Right.');
+      let best = keys[0], same = 0;
+      for (const k of keys) { let i = 0; while (i < k.length && k[i] === got[i]) i++; if (i >= same) { same = i; best = k; } }
+      return result(false, 'transcription', /[cqxy]/.test(got) && !/[cqxy]/.test(best) ? 'Check your symbols: ordinary spelling letters are not always IPA letters. Think about each sound, not the spelling.'
+        : same ? `The first ${count(same, 'symbol is', 'symbols are')} right. Listen again to what comes next.` : 'Not yet. Say the word aloud and take it one sound at a time.');
+    },
+  },
+
+  distribution: {
+    subject: 'phonology', name: 'Phonemes or allophones?', about: 'Students decide whether two sounds contrast, and write a rule if not.',
+    title: q => q.title || `[${q.a}] and [${q.b}]`,
+    validate(q) {
+      const data = text(q.data);
+      const { words, errors } = parseData(data);
+      if (errors.length) bad(errors[0]);
+      const a = text(q.a, 8), b = text(q.b, 8);
+      const r = analyse(words, a, b);
+      if (r.verdict === 'missing') bad('Both sounds must appear in the data.');
+      return { data, a, b, title: q.title ? String(q.title).slice(0, 120) : '' };
+    },
+    // answer: { verdict: 'contrast'|'allophones', allophone, rule }
+    check(q, a = {}) {
+      const { words } = parseData(q.data);
+      const facts = analyse(words, q.a, q.b);
+      if (!a.verdict) return unready('First say whether they are separate phonemes or allophones.');
+      const contrast = facts.verdict !== 'complementary';
+      if (contrast !== (a.verdict === 'contrast')) return result(false, 'distribution', contrast ? 'Not quite: look for two words that differ only in these sounds.' : 'Not quite: list what comes before and after each sound.');
+      if (contrast) return result(true, 'distribution', 'Right: the data show that they contrast.');
+      const { rules, errors } = parseRules(a.rule || '');
+      if (errors.length) return unready(errors.join(' '));
+      if (!a.allophone || !rules.length) return unready('Choose the sound a rule derives, and write the rule.');
+      if (a.allophone !== facts.restricted) return result(false, 'distribution', 'They are allophones, but look at which sound is found in the narrower set of places.');
+      const basic = a.allophone === q.a ? q.b : q.a;
+      const r = checkAllophony(words, basic, a.allophone, rules);
+      const wrong = r.rows.filter(x => !x.ok).map(x => `/${x.underlying}/ gives [${x.surface}], not [${x.expected}]`);
+      return result(r.pass, 'distribution', r.pass ? 'Right: your rule gives every word.' : `The rule does not give every word: ${wrong.slice(0, 3).join('; ')}.`);
+    },
+  },
+
+  derivation: {
+    subject: 'phonology', name: 'Write rules', about: 'Students write rules that turn underlying forms into surface forms.',
+    title: q => q.title || 'Write the rules',
+    validate(q) {
+      const data = list(q.data, 1, 40).map(x => [text(x?.[0], 80), text(x?.[1], 80)]);
+      for (const [ur, sr] of data) { segment(ur.replace(/\+/g, '')); segment(sr); }
+      return { data, note: String(q.note || '').slice(0, 500), title: String(q.title || '').slice(0, 120), ordering: !!q.ordering };
+    },
+    check(q, a) {
+      const { rules, errors } = parseRules(tidy(String(a || '')));
+      if (errors.length) return unready(errors.join(' '));
+      if (!rules.length) return unready('Write at least one rule.');
+      let r;
+      try { r = checkRules(rules, q.data); } catch (e) { return unready(e.message); }
+      const n = r.rows.filter(x => !x.ok).length;
+      return result(r.pass, q.ordering ? 'ordering' : 'rules', r.pass ? 'Right: every form is derived.' : `${n} of ${r.rows.length} forms are not right yet.`, { rules, rows: r.rows });
+    },
+  },
+
+  paradigm: {
+    subject: 'phonology', name: 'Underlying forms from a paradigm', about: 'Students give underlying forms and rules for a table of words.',
+    title: q => q.title || 'Underlying forms',
+    validate(q) {
+      const columns = list(q.columns, 2, 6).map(c => [text(c?.[0], 40), !!c?.[1]]);
+      const rows = list(q.rows, 2, 20).map(r => list(r, columns.length + 1, columns.length + 1).map(x => text(x, 40)));
+      for (const r of rows) for (const form of r.slice(1)) segment(form);
+      return { columns, rows, hint: String(q.hint || '').slice(0, 500), title: String(q.title || '').slice(0, 120) };
+    },
+    // answer: { stems: [], affixes: [], rules }
+    check(q, a = {}) {
+      const { rules, errors } = parseRules(a.rules || '');
+      if (errors.length) return unready(errors.join(' '));
+      const stems = a.stems || [], affixes = a.affixes || [];
+      const empty = q.rows.filter((r, i) => !morpheme(stems[i])).length + q.columns.filter((c, j) => c[1] && !morpheme(affixes[j])).length;
+      if (empty) return unready(`Fill in every underlying form first (${empty} still empty).`);
+      let r;
+      try { r = checkParadigm(rules, stems, q.columns.map((c, j) => (c[1] ? affixes[j] : '')), q.rows.map(x => x.slice(1))); } catch (e) { return unready(e.message); }
+      const cells = r.cells.flat(), wrong = cells.filter(c => !c.ok).length;
+      return result(r.pass, 'paradigms', r.pass ? 'Right: your underlying forms and rules give every form.' : `${wrong} of ${cells.length} forms are not right yet.`, { cells: r.cells });
+    },
+  },
+
+  syllable: {
+    subject: 'phonology', name: 'Divide into syllables', about: 'Students put full stops between syllables.',
+    title: q => q.title || `Syllables: ${q.words.slice(0, 3).join(', ')}`,
+    validate(q) {
+      const onsets = ONSETS[q.onsets] ? q.onsets : bad('Choose which onsets are allowed.');
+      const words = list(q.words, 1, 12).map(w => text(w, 40));
+      for (const w of words) syllabify(w, ONSETS[onsets]);
+      return { onsets, words, note: String(q.note || '').slice(0, 500), title: String(q.title || '').slice(0, 120) };
+    },
+    check(q, a) {
+      const d = Array.isArray(a) ? a : [];
+      if (q.words.some((w, i) => !String(d[i] || '').trim())) return unready('Divide every word first.');
+      let results;
+      try { results = q.words.map((w, i) => checkSyllables(w, d[i], ONSETS[q.onsets])); } catch (e) { return unready(e.message); }
+      const wrong = results.map((r, i) => (r.pass ? '' : r.sameWord ? `[${d[i]}]` : `[${q.words[i]}] (the sounds were changed)`)).filter(Boolean);
+      return result(!wrong.length, 'syllables', wrong.length ? `Not yet right: ${wrong.join(', ')}.` : 'Right.');
+    },
+  },
+
+  stress: {
+    subject: 'phonology', name: 'Find the stress rule', about: 'Students choose the rule that gives the stress in your words.',
+    title: q => q.title || 'Stress',
+    validate(q) {
+      const onsets = ONSETS[q.onsets] ? q.onsets : 'rising';
+      const data = list(q.data, 3, 20).map(w => text(w, 40));
+      if (data.some(w => !w.includes('ˈ'))) bad('Every word needs ˈ before its stressed syllable.');
+      return { data, onsets, title: String(q.title || '').slice(0, 120) };
+    },
+    check(q, a) {
+      if (!a || !STRESS_RULES[a.rule]) return unready('Choose a rule from the menus.');
+      const r = checkStress(q.data, a, ONSETS[q.onsets]);
+      return result(r.pass, 'stress', r.pass ? 'Right: your rule gives every word.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} words come out wrong.`, { rows: r.rows });
+    },
+  },
+
+  lines: {
+    subject: 'phonology', name: 'Draw association lines', about: 'Students link tones to syllables.',
+    title: q => q.title || `Lines: ${q.word} ${q.melody}`,
+    validate(q) {
+      const word = text(q.word, 40), melody = text(q.melody, 40);
+      if (!syllablesOf(word).length) bad('The word needs a vowel.');
+      parseMelody(melody);
+      const config = {};
+      for (const [k, [, options]] of Object.entries(TONE_CHOICES)) if (q.config?.[k] !== undefined && options.some(o => String(o[0]) === String(q.config[k]))) config[k] = q.config[k];
+      return { word, melody, config, note: String(q.note || '').slice(0, 500), title: String(q.title || '').slice(0, 120) };
+    },
+    check(q, a) {
+      const lines = Array.isArray(a) ? a : [];
+      if (!lines.length) return unready('Draw the lines first: click a tone, then a syllable.');
+      const r = checkLines(syllablesOf(q.word).length, q.melody, q.config, lines);
+      const say = [r.missing ? `${count(r.missing, 'line is', 'lines are')} missing.` : '', r.extra ? `${count(r.extra, 'line does', 'lines do')} not belong.` : ''].join(' ').trim();
+      return result(r.pass, 'association', r.pass ? 'Right.' : say);
+    },
+  },
+
+  tone: {
+    subject: 'phonology', name: 'Find the tone principles', about: 'Students work out how tones are linked from your words.',
+    title: q => q.title || 'Tone',
+    validate(q) {
+      const data = list(q.data, 2, 20).map(r => [text(r?.[0], 40), text(r?.[1], 40), text(r?.[2], 60)]);
+      for (const [w, m] of data) { syllablesOf(w); parseMelody(m); }
+      return { data, title: String(q.title || '').slice(0, 120) };
+    },
+    check(q, a) {
+      if (!a || !a.direction) return unready('Choose from the menus first.');
+      const r = checkTone(q.data, a);
+      return result(r.pass, 'tone', r.pass ? 'Right: these principles give every word.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} words come out wrong.`, { rows: r.rows });
+    },
+  },
+
+  'sem-type': {
+    subject: 'semantics', name: 'Give the semantic type', about: 'Students say what type an expression has.',
+    title: q => `The type of: ${q.expression}`,
+    validate(q) { parseType(q.key); return { expression: text(q.expression, 200), key: text(q.key, 60) }; },
+    check(q, a) {
+      if (!String(a || '').trim()) return unready('Type the type first, for example <e,t>.');
+      let got;
+      try { got = parseType(a); } catch (e) { return unready(e.message); }
+      const ok = sameType(got, parseType(q.key));
+      return result(ok, 'sem-types', ok ? 'Right.' : `Not ${showType(got)}. Ask what it needs to combine with, and what you get when it has.`);
+    },
+  },
+
+  'sem-truth': {
+    subject: 'semantics', name: 'True or false?', about: 'Students judge sentences against a small situation.',
+    title: q => q.title || q.sentences.map(s => s[0]).join(' ').slice(0, 60),
+    validate(q) {
+      const model = q.model && Array.isArray(q.model.individuals) ? q.model : MODEL;
+      const sentences = list(q.sentences, 2, 8).map(s => [text(s?.[0], 200), text(s?.[1], 300)]);
+      for (const [, f] of sentences) truth(f, model);
+      return { sentences, title: String(q.title || '').slice(0, 120), ...(model === MODEL ? {} : { model }) };
+    },
+    check(q, a) {
+      const d = Array.isArray(a) ? a : [];
+      if (q.sentences.some((s, i) => typeof d[i] !== 'boolean')) return unready('Choose true or false for every sentence.');
+      const model = q.model || MODEL;
+      const wrong = q.sentences.filter((s, i) => truth(s[1], model) !== d[i]).length;
+      // how many are wrong, not which: otherwise the answers can be read off one by one
+      return result(!wrong, 'sem-truth', wrong ? `${wrong} of ${q.sentences.length} are not right. Check each one against the situation.` : 'All right.');
+    },
+  },
+
+  'sem-lambda': {
+    subject: 'semantics', name: 'Write a meaning (λ)', about: 'Students write a lambda expression. Any equivalent one is accepted.',
+    title: q => `The meaning of ${q.ask}`,
+    validate(q) { typecheck(parseFormula(q.key)); return { ask: text(q.ask, 200), key: text(q.key, 300), hint: String(q.hint || '').slice(0, 300) }; },
+    check(q, a) {
+      if (!String(a || '').trim()) return unready('Write your expression first. The buttons below add the symbols.');
+      try { parseFormula(a); } catch (e) { return unready(e.message); }
+      let r;
+      try { r = equivalent(a, q.key); } catch (e) { return unready(e.message); }
+      return result(r.same, 'sem-lambda', r.same ? 'Right.' : r.why);
+    },
+  },
+
+  'sem-compose': {
+    subject: 'semantics', name: 'Compose a tree', about: 'Students give the type at each node, and the meaning of the sentence.',
+    title: q => sentenceOf(q.tree).replace(/(^| )t_?\d|(^| )\d(?= |$)/g, ''),
+    validate(q) {
+      const tree = text(q.tree);
+      const lexicon = q.lexicon && typeof q.lexicon === 'object' ? q.lexicon : undefined;
+      const r = compose(parseBracket(tree), lexicon || LEXICON);
+      if (r.root.type !== 't') bad('The whole tree should come out as a sentence (type t).');
+      return { tree, ...(lexicon ? { lexicon } : {}) };
+    },
+    // answer: { types: { node: text }, meaning: formula }
+    check(q, a = {}) {
+      const r = compose(parseBracket(q.tree), q.lexicon || LEXICON);
+      const types = a.types || {};
+      if (r.rows.some(row => !String(types[row.node] || '').trim())) return unready('Give a type for every node in the list.');
+      if (!String(a.meaning || '').trim()) return unready('Write the meaning of the whole sentence.');
+      let wrong;
+      try { wrong = r.rows.filter(row => !sameType(parseType(types[row.node]), row.type)); } catch (e) { return unready(e.message); }
+      let same;
+      try { same = equivalent(a.meaning, r.root.x); } catch (e) { return unready(e.message); }
+      const pass = !wrong.length && same.same;
+      return result(pass, 'sem-compose', pass ? 'Right.' : [wrong.length ? `Check the type at: ${wrong.map(w => `${w.label} (“${w.words}”)`).join(', ')}.` : 'The types are right.', same.same ? 'The meaning is right.' : 'The meaning of the sentence is not right yet.'].join(' '), { wrong: wrong.map(w => w.node), meaning: same.same });
+    },
+  },
+};
+
+export const typeOf = q => (Object.hasOwn(TYPES, q?.type) ? TYPES[q.type] : null);
+export const titleOf = q => typeOf(q).title(q);
+export const subjectOf = q => typeOf(q).subject;
+
+// A clean copy of a question from outside (a file, a link, the server), or a thrown message.
+export function readQuestion(q) {
+  const type = typeOf(q) || bad('A question of a kind this page does not know.');
+  return { id: typeof q.id === 'string' && /^[\w-]{1,40}$/.test(q.id) ? q.id : newId(), type: q.type, ...type.validate(q) };
+}
+
+export const newId = () => Math.random().toString(36).slice(2, 10);
+
+export function checkAnswer(q, answer) { return typeOf(q).check(q, answer); }
+
+// The skills a question can give credit for (from its key).
+export function skillsOf(q) {
+  if (q.type === 'tree') return [...new Set(q.keys.flatMap(k => Object.entries(mark(k, k).skills).filter(([, s]) => s.tested).map(([id]) => id)))];
+  return [{ symbol: 'symbols', class: 'natural-classes', transcribe: 'transcription', distribution: 'distribution', derivation: q.ordering ? 'ordering' : 'rules', paradigm: 'paradigms', syllable: 'syllables', stress: 'stress', lines: 'association', tone: 'tone', 'sem-type': 'sem-types', 'sem-truth': 'sem-truth', 'sem-lambda': 'sem-lambda', 'sem-compose': 'sem-compose' }[q.type]];
+}
+
+export { keyProblems };
