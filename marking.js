@@ -1,5 +1,6 @@
 // Marking engine for syntax trees: pure functions, no DOM, so it can run in the browser, in a Worker and under `node --test`.
-// Skills 1-10 of PLAN.md (movement is not marked yet). Feedback marks the student's own nodes and gives vague hints
+// Skills 1-10 of PLAN.md, and movement: a trace is the word t, and it is connected to what moved by a shared subscript
+// (NP_i … t_i); arrows drawn on the page are turned into subscripts before marking. Feedback marks the student's own nodes and gives vague hints
 // about what is missing; it never states the key's answer.
 // Trees are { id, label, children, word?, tri? }, as produced by parseBracket().
 
@@ -14,6 +15,7 @@ export const SKILLS = {
   'clauses': { name: 'Clauses', blurb: 'CP, complementizers and embedded clauses.' },
   'determiners': { name: 'Determiners', blurb: 'Where the determiner goes (DP or NP).' },
   'binary': { name: 'Binary branching', blurb: 'No node has more than two daughters.' },
+  'movement': { name: 'Movement', blurb: 'A trace where something moved from, connected to what moved.' },
 };
 
 // ---------------------------------------------------------------- reading a tree
@@ -97,6 +99,31 @@ export function parseLabel(label) {
   return { cat: cat(s), level };
 }
 
+// ---------------------------------------------------------------- traces and subscripts
+
+export const isTrace = label => /^t(_(\{[^}]*\}|[\w′']+))?$/.test(String(label));
+const SUB = /_(?:\{([^}]*)\}|([A-Za-z0-9]+))$/;
+export const indexOf = label => { const m = SUB.exec(String(label)); return !m || /^bar$/i.test(m[2]) ? null : m[1] ?? m[2]; };
+export const withoutIndex = label => (indexOf(label) === null ? String(label) : String(label).replace(SUB, ''));
+export const overtWords = words => (words.some(isTrace) ? words.filter(w => !isTrace(w)).map(withoutIndex) : words);
+
+// Which trace goes with which moved part: "3:0-1" is “the trace that is word 3 goes with the group from word 0 to 1”.
+function movesOf(tree) {
+  const items = new Map();                                   // index -> spans of everything that carries it
+  const walk = n => {
+    const x = indexOf(n.label);
+    if (x !== null) { if (!items.has(x)) items.set(x, []); items.get(x).push(n.span); }
+    n.children.forEach(walk);
+  };
+  walk(tree.root);
+  const silent = span => span[1] > span[0] && tree.words.slice(span[0], span[1]).every(isTrace);
+  const moves = new Set();
+  for (const spans of items.values()) {
+    for (const t of spans.filter(silent)) for (const a of spans.filter(s => !silent(s))) moves.add(`${t[0]}:${a[0]}-${a[1]}`);
+  }
+  return moves;
+}
+
 // ---------------------------------------------------------------- annotating a tree
 
 // Gives every node an id (pre-order, so the same shape always numbers the same), a span of word positions,
@@ -161,6 +188,7 @@ function markWellFormed(n, flag) {
   const kids = n.children.filter(c => !c.word);
   if (n.level === 0) { if (kids.length) flag(n, 'head-dominates-phrase'); return; }
   if (n.tri) return;
+  if (n.children.length && n.children.every(c => c.word && isTrace(c.label))) return;      // a phrase that has moved away
   // Any daughter of the same category will do here; whether it is at the right level is that daughter's own business,
   // so one wrong node does not turn its mother red as well.
   if (!kids.some(c => c.cat === n.cat)) flag(n, 'no-head');
@@ -299,15 +327,16 @@ function markAgainst(student, key) {
   return { marks, tested, missed };
 }
 
-const norm = w => String(w).toLowerCase();
+const norm = w => (isTrace(w) ? 't' : withoutIndex(w).toLowerCase());
 const asTree = t => (typeof t === 'string' ? parseBracket(t) : t);
 
 // A hint names the smallest stretch of the sentence where something is off, and the skill, never the answer.
 function hintsFor(missed, words) {
   return [...missed].map(([skill, spans]) => {
     const span = spans.reduce((a, b) => (b[1] - b[0] < a[1] - a[0] ? b : a));
-    const text = words.slice(span[0], span[1]).join(' ');
-    return { skill, span, message: `${SKILLS[skill].name}: something is missing or misplaced around “${text}”.` };
+    const text = overtWords(words.slice(span[0], span[1])).join(' ');
+    return { skill, span, message: skill === 'movement' ? 'Movement: check where each t is, and what it is connected to.'
+      : `${SKILLS[skill].name}: something is missing or misplaced around “${text}”.` };
   });
 }
 
@@ -322,11 +351,30 @@ export function mark(student, keys) {
   const same = k => k.words.length === s.words.length && k.words.every((w, i) => norm(w) === norm(s.words[i]));
   const candidates = ks.map((k, i) => ({ k, i })).filter(({ k }) => same(k));
   const blank = () => Object.fromEntries(Object.keys(SKILLS).map(id => [id, { tested: false, pass: false, wrongNodeIds: [] }]));
-  if (!candidates.length) return { wordsMatch: false, complete: false, keyIndex: -1, nodes: [], hints: [], skills: blank() };
+  if (!candidates.length) {
+    // the right words, but too many or too few traces, or one in the wrong place: that is about movement
+    const spoken = w => w.filter(x => !isTrace(x)).map(norm).join(' ');
+    const k = ks.find(x => spoken(x.words) === spoken(s.words));
+    if (!k) return { wordsMatch: false, complete: false, keyIndex: -1, nodes: [], hints: [], skills: blank() };
+    const have = s.words.filter(isTrace).length, want = k.words.filter(isTrace).length;
+    const message = !want ? 'Movement: nothing moves in this sentence, so take out the t.'
+      : have < want ? 'Movement: something has moved. Put a t (the trace) in the place it moved from, and connect the two.'
+        : have > want ? 'Movement: there are more traces than movements. Take one out.'
+          : 'Movement: a t is in the wrong place. Where did the word or phrase start out?';
+    const skills = blank();
+    skills.movement = { tested: true, pass: false, wrongNodeIds: [] };
+    return { wordsMatch: true, complete: false, keyIndex: -1, nodes: [], hints: [{ skill: 'movement', span: [0, s.words.length], message }], skills };
+  }
 
   let best = null;
   for (const { k, i } of candidates) {
     const r = markAgainst(s, k);
+    const want = movesOf(k);
+    if (k.words.some(isTrace)) {
+      r.tested.add('movement');
+      const got = movesOf(s);
+      if (got.size !== want.size || [...want].some(m => !got.has(m))) r.missed.set('movement', [[0, s.words.length]]);
+    }
     const cost = r.marks.size + [...r.missed.values()].reduce((sum, a) => sum + a.length, 0);
     if (!best || cost < best.cost) best = { ...r, cost, i };
   }

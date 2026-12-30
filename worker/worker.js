@@ -1,8 +1,10 @@
-// Tree studio: photo -> labelled bracketing (default), or photo -> glossed examples (mode: 'gloss').
+// Tree studio: photo -> labelled bracketing (default), glossed examples (mode: 'gloss'),
+// IPA transcriptions (mode: 'ipa') or phonological rules (mode: 'rules').
 // A tiny Cloudflare Worker that holds the Anthropic API key so students don't need one.
 // It accepts one JPEG/PNG/WebP photo, asks a vision model to read the drawn tree, and returns the bracketing text.
 // Nothing is stored; photos are forwarded to the model provider and discarded.
 // Optionally the photo features are for subscribers only (accounts.js).
+import { coursesOn } from './courses.js';
 import { paid, accounts, webhook, signin, providers, userOf, standing, takePhoto, plans, pack } from './accounts.js';
 
 const MAX_B64 = 4_000_000;                       // ~3 MB of image after base64
@@ -54,6 +56,26 @@ Worked example. For a photo of
 reply:
 {"examples":[{"src":"Pisica {a urmărit} câinele înainte de ? {a alerga} afară.","gloss":"{the cat} chased {the dog} before of {} {to run} outside","trans":""}]}`;
 
+// Phonology: transcriptions and rules are read into the plain-text forms those pages understand.
+const IPA_PROMPT = `You are reading a photo of phonetic or phonemic transcriptions, typically a data set from a phonology problem (printed or handwritten). Reply with JSON and NOTHING else (no explanation, no code fence): {"lines":["..."]}
+
+Rules:
+- One entry per word, in reading order. Write it as: transcription 'gloss'  (leave the gloss out if there is none). For an underlying form paired with a surface form, write: underlying > surface
+- Transcribe the IPA exactly, symbol by symbol, in Unicode: keep every diacritic, length mark ː, stress mark ˈ ˌ, tie bar and morpheme boundary (write it as +). Do not normalise, correct or "improve" a transcription, and do not replace an IPA letter with a lookalike Latin letter (ɡ ŋ ʃ ʒ θ ð ɪ ʊ ɛ ɔ æ ə ɑ ɾ ʔ).
+- Leave out brackets, slashes, list numbers, headings and instructions.
+- If a symbol is illegible, write your best guess followed by ?.
+- If there is no transcription in the image, reply {"lines":[]}`;
+
+const RULES_PROMPT = `You are reading a photo of phonological rules (printed or handwritten, SPE style). Reply with JSON and NOTHING else (no explanation, no code fence): {"lines":["..."]}
+
+One rule per entry, in the order written, in this exact syntax:  A → B / C _ D
+- ∅ for nothing (deletion on the right of the arrow, insertion on the left). One _ marks the position of the sound. Leave out "/ ..." if the rule has no environment.
+- Feature bundles in square brackets, values first, comma separated: [+voice, -continuant]. A column of features stacked in big brackets is ONE bundle. Spell feature names out: syllabic, consonantal, sonorant, continuant, delayed release, approximant, nasal, voice, spread glottis, constricted glottis, labial, round, labiodental, coronal, anterior, distributed, strident, lateral, dorsal, high, low, front, back, tense, long.
+- Variables are Greek: [αvoice]. Sets use braces: {p, t, k}. C = consonant, V = vowel, C0 for any number of consonants, parentheses for optional items, # word boundary, + morpheme boundary.
+- A rule's name, if written, goes first with a colon: Final devoicing: [-sonorant] → [-voice] / _ #
+- Copy what is written. Do not correct the analysis. If something is illegible, write your best guess followed by ?.
+- If there are no rules in the image, reply {"lines":[]}`;
+
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
@@ -62,7 +84,7 @@ export default {
       try { return await webhook(req, env); } catch (e) { console.log(e.message); return new Response('Try again', { status: 500 }); }
     }
     // signing in: the browser goes to these as pages, so again there is no Origin
-    if ((path === '/auth/start' || path === '/auth/callback') && req.method === 'GET' && paid(env)) {
+    if ((path === '/auth/start' || path === '/auth/callback') && req.method === 'GET' && (paid(env) || coursesOn(env))) {
       if (env.LIMITER && !(await env.LIMITER.limit({ key: 'signin ' + (req.headers.get('CF-Connecting-IP') || 'anon') })).success) return new Response('Too many tries. Wait a minute.', { status: 429 });
       try { return await signin(path, req, env); } catch (e) { console.log(e.message); return Response.redirect(env.SITE_URL + '?signin=failed', 302); }
     }
@@ -79,12 +101,14 @@ export default {
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     // what the site needs to know: whether to offer signing in at all
-    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, plans: plans(env), pack: pack(env), providers: providers(env) } : { paid: false });
+    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, courses: coursesOn(env), plans: plans(env), pack: pack(env), providers: providers(env) }
+      : coursesOn(env) ? { paid: false, courses: true, plans: [], pack: null, providers: providers(env) } : { paid: false });
     if (req.method !== 'POST' && !(path === '/me' && req.method === 'GET')) return json({ error: 'POST only' }, 405);
     if (!ok) return json({ error: 'Not allowed from this site' }, 403);
 
     // per-visitor rate limit (see the [[unsafe.bindings]] / ratelimits block in wrangler.toml)
-    if (env.LIMITER) {
+    // (the photo limit: a whole class answering from one university address must not run into it)
+    if (env.LIMITER && !path.startsWith('/courses/')) {
       const ip = req.headers.get('CF-Connecting-IP') || 'anon';
       const { success } = await env.LIMITER.limit({ key: ip });
       if (!success) return json({ error: 'Too many photos just now. Wait a minute and try again.' }, 429);
@@ -92,7 +116,7 @@ export default {
 
     let user = null, now = null, taken = null;
     if (path !== '/') {
-      if (!paid(env)) return json({ error: 'Not found' }, 404);
+      if (!paid(env) && !coursesOn(env)) return json({ error: 'Not found' }, 404);
       try { return await accounts(path, req, env, json); }
       catch (e) { console.log(e.message); return json({ error: 'Something went wrong. Try again in a moment.' }, 502); }
     }
@@ -107,6 +131,7 @@ export default {
     try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
     const { image, media_type, mode } = body || {};
     const gloss = mode === 'gloss';
+    const phon = mode === 'ipa' ? IPA_PROMPT : mode === 'rules' ? RULES_PROMPT : null;
     if (typeof image !== 'string' || !TYPES.includes(media_type)) return json({ error: 'Send a JPEG, PNG or WebP image' }, 400);
     if (image.length > MAX_B64) return json({ error: 'That photo is too large' }, 413);
     if (!/^[A-Za-z0-9+/=]+$/.test(image)) return json({ error: 'Bad image data' }, 400);
@@ -124,10 +149,10 @@ export default {
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({
           model: env.MODEL || 'claude-sonnet-5-5',
-          max_tokens: gloss ? 3000 : 1500,
+          max_tokens: gloss || phon ? 3000 : 1500,
           messages: [{ role: 'user', content: [
             { type: 'image', source: { type: 'base64', media_type, data: image } },
-            { type: 'text', text: gloss ? GLOSS_PROMPT : PROMPT },
+            { type: 'text', text: phon || (gloss ? GLOSS_PROMPT : PROMPT) },
           ] }],
         }),
       });
@@ -137,6 +162,14 @@ export default {
     const data = await r.json();
     let text = ((data.content || []).find(c => c.type === 'text') || {}).text || '';
     text = text.trim().replace(/^```[a-z]*\n?|\n?```$/g, '').trim();
+    if (phon) {
+      let parsed;
+      try { parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { parsed = null; }
+      const lines = ((parsed && Array.isArray(parsed.lines)) ? parsed.lines : []).slice(0, 80)
+        .map(v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 300) : '')).filter(Boolean);
+      if (!lines.length) return json({ error: `No ${mode === 'rules' ? 'rules' : 'transcriptions'} found in that photo. Try a clearer, well-lit shot.` }, 422);
+      return json({ lines });
+    }
     if (gloss) {
       let parsed;
       try { parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { parsed = null; }

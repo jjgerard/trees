@@ -1,6 +1,6 @@
 {
-  "name": "Tree studio",
-  "short_name": "Tree studio",
+  "name": "LingOnline",
+  "short_name": "LingOnline",
   "start_url": "app.html",
   "scope": "./",
   "display": "standalone",

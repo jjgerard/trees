@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tree studio</title>
-<meta name="description" content="Draw syntax trees, set out glossed examples and mark tree assignments, in your browser or on your phone.">
+<title>LingOnline: linguistics tools, processed as you go</title>
+<meta name="description" content="Linguistics tools online: syntax trees, glossed examples, IPA, and practice that marks itself.">
 <script>
 // Sign-in and PayPal send people back to this address, and old links point here: pass those straight to the studio.
 if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /[?&](signin|paid|bought|join|token)=/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone)
@@ -58,14 +58,14 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
 </head>
 <body>
 <header>
-  <span class="brand">Tree studio</span>
+  <span class="brand">LingOnline</span>
   <a href="#try">Try it</a><a href="#plans">Plans</a><a href="about.html">About</a>
   <a class="btn" href="app.html">Open the studio</a>
 </header>
 <div class="hero">
-  <h1>Syntax trees, glossed examples and marking, in one place</h1>
-  <p>Drag parts to build a tree, set out glossed examples, and have tree assignments marked for you. Drawing and marking are free, with no account.</p>
-  <a class="btn" href="app.html">Open the studio</a>
+  <h1>Linguistics tools, and practice that marks itself</h1>
+  <p>Draw syntax trees, set out glossed examples, transcribe in IPA, and practise syntax, phonetics, phonology and semantics. It is all free, with no account.</p>
+  <a class="btn" href="app.html">Open the studio</a> <a class="btn" href="app.html#teach">Teaching</a>
 </div>
 <main>
   <section id="try">
@@ -78,22 +78,23 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
     <div class="cards">
       <div class="card"><h3>Trees</h3><p>Build by dragging, or paste brackets or LaTeX. Export a picture or code.</p><a class="btn quiet" href="app.html">Draw a tree</a></div>
       <div class="card"><h3>Glosses</h3><p>Words lined up over their glosses, with a translation.</p><a class="btn quiet" href="app.html#gloss">Set out an example</a></div>
-      <div class="card"><h3>Marking</h3><p>Set an assignment, mark the answers, see which skills need work.</p><a class="btn quiet" href="app.html#mark">Try marking</a></div>
+      <div class="card"><h3>IPA</h3><p>Sounds, features and transcription.</p><a class="btn quiet" href="app.html#ipa">Open the IPA tool</a></div>
+      <div class="card"><h3>Teaching</h3><p>Courses and ready-made practice in syntax, phonetics, phonology and semantics, marked as you go.</p><a class="btn quiet" href="app.html#teach">See the practice</a></div>
     </div>
   </section>
 
   <section id="plans">
     <h2>Plans</h2>
-    <p>Paid plans add <b>photo to tree</b>: take a picture of a hand-drawn tree or a glossed example and get it back ready to edit.</p>
+    <p>Everything is free except <b>reading photos</b>: take a picture of a hand-drawn tree, a gloss or a transcription and get it back ready to edit. Reading a photo costs us money, so it is the one thing paid for.</p>
     <p id="not-yet"><b>Paid plans are not on sale yet.</b></p>
     <div class="cards">
-      <div class="card"><h3>Free</h3><p class="price">£0, no account</p><ul><li>Trees and glosses</li><li>Automatic marking</li><li>No photo reading</li></ul><a class="btn quiet" href="app.html">Start now</a></div>
+      <div class="card"><h3>Free</h3><p class="price">£0, no account</p><ul><li>Trees, glosses and IPA</li><li>Practice and teaching, with automatic marking</li><li>No photo reading</li></ul><a class="btn quiet" href="app.html">Start now</a></div>
       <div class="card"><h3>For yourself</h3><p>Photo reading, paid monthly. Cancel at any time.</p><ul>
         <li>30 photos: <span class="price" data-price="low">£2.50 a month</span></li>
         <li>150 photos: <span class="price" data-price="medium">£6 a month</span></li>
         <li>400 photos: <span class="price" data-price="high">£15 a month</span></li></ul><a class="btn account" href="app.html?account=1" hidden>Sign in to choose</a></div>
       <div class="card"><h3>Pay per photo</h3><p>No subscription.</p><p class="price" data-price="pack">25 photos for £3</p><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
-      <div class="card"><h3>For teaching</h3><p>One payment for a six-month semester. Your students pay nothing.</p><ul>
+      <div class="card"><h3>Class photo licence</h3><p>Photo reading for a class. One payment for a six-month semester; your students pay nothing.</p><ul>
         <li>30 students, 300 photos: <span class="price" data-price="class30">£15</span></li>
         <li>60 students, 600 photos: <span class="price" data-price="class60">£30</span></li></ul><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
     </div>
@@ -101,11 +102,11 @@ if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /
 
   <section id="phone">
     <h2>On your phone</h2>
-    <p>You can put Tree studio on your home screen now. On iPhone, open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. On Android, open the browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>. It needs an internet connection.</p>
+    <p>You can put LingOnline on your home screen now. On iPhone, open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. On Android, open the browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>. It needs an internet connection.</p>
   </section>
   <footer><a href="about.html">About</a> · <a href="privacy.html">What is stored</a></footer>
 </main>
-<script src="analytics.js?v=2"></script>
+<script src="analytics.js?v=3"></script>
 <script src="landing.js?v=1"></script>
 </body>
 </html>

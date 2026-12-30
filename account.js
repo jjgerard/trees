@@ -45,7 +45,8 @@ async function refresh() {
 // only a licence holder or their student sees the photo buttons
 function show() {
   button.textContent = me ? 'Account' : 'Sign in';
-  document.body.classList.toggle('no-photo', !me?.subscribed);
+  document.body.classList.toggle('no-photo', !!config.paid && !me?.subscribed);
+  document.dispatchEvent(new Event('studio-account'));
 }
 
 // ---------------------------------------------------------------- the account window
@@ -64,7 +65,7 @@ function draw(note = '') {
     return b;
   };
   if (!me) {
-    el('p', {}, dialog, held() ? 'Sign in to join your instructor’s class. It is free for students.'
+    el('p', {}, dialog, !config.paid ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
       : 'Turning a photo into a tree or a gloss is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
     const r = row();
     for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
@@ -72,6 +73,16 @@ function draw(note = '') {
     el('p', { className: 'muted' }, dialog, 'Use the same one each time: each is a separate account.');
   } else {
     el('p', {}, dialog, me.email || 'Signed in');
+    if (!config.paid) {                                                    // courses only: nothing to buy
+      const r = row();
+      act(r, 'Sign out', async () => { await call('/signout', {}); keep(null); me = null; show(); draw('You are signed out.'); });
+      act(r, 'Delete my account', async () => {
+        if (!confirm('Delete your account, your online classes and everything in them? This cannot be undone.')) return draw();
+        await call('/delete', {}); keep(null); me = null; show(); draw('Your account is deleted.');
+      });
+      act(r, 'Close', async () => dialog.close(), 'strong');
+      return;
+    }
     const date = me.until ? new Date(me.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     if (me.teacher) el('p', {}, dialog, `The photo features are included through ${me.teacher}’s licence. You pay nothing.`);
     const flat = config.plans.filter(p => !teaches(p.kind));
@@ -237,7 +248,8 @@ async function start() {
     const r = await fetch(API + '/config');
     config = r.ok ? await r.json() : null;
   } catch (e) { config = null; }
-  if (!config?.paid) return everyone();
+  if (!config?.paid && !config?.courses) return everyone();
+  if (!config.paid) everyone();                                             // courses only: nothing about photos changes
   dialog = el('dialog', { id: 'dlg-account' }, document.body);
   button = el('button', { className: 'tool', id: 'btn-account' }, null, 'Sign in');
   // beside Help; on a phone the first row is full, so it goes on the second
@@ -247,8 +259,10 @@ async function start() {
   place();
   button.onclick = async () => { await refresh(); open(); };
   TS.account = {
+    // opens the sign-in window (online courses)
+    signIn: async () => { await refresh(); open(); },
     // false, with the way in shown, for a pasted or dropped picture from someone without access
-    check: () => { if (me?.subscribed) return true; TS.account.refused(token ? 402 : 401); return false; },
+    check: () => { if (!config.paid || me?.subscribed) return true; TS.account.refused(token ? 402 : 401); return false; },
     // added to photo requests
     headers: () => (token ? { Authorization: 'Bearer ' + token } : {}),
     // a photo request was turned away: show why, and the way in

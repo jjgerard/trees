@@ -1,6 +1,6 @@
 // Bringing in a module that already exists: finding the trees (or sentences) in a teacher's text or Word file and
 // sorting out which can be used as answers as they stand. Pure (no DOM), tested with `node --test`.
-import { toBracket, keyProblems, completeKey, withoutFullStop } from './assignment.js?v=5';
+import { toBracket, keyProblems, completeKey, withoutFullStop } from './assignment.js';
 
 // ---------------------------------------------------------------- text
 
@@ -71,9 +71,10 @@ export function assess(tree, { movement = false } = {}) {
   const drawn = withoutFullStop(tree);
   const key = toBracket(drawn);
   let trace = movement;
-  const walk = n => { if (n.word) trace ||= /^(\\sout\{.*|t(_.*)?|trace)$/i.test(n.label); else n.children.forEach(walk); };
+  const walk = n => { if (n.word) trace ||= /^(\\sout\{.*|trace)$/i.test(n.label); else n.children.forEach(walk); };
   walk(drawn);
-  if (trace) return { status: 'problem', key, why: 'It looks like it has movement or traces, which are not marked yet.' };
+  // traces written as t with matching subscripts can be marked; struck-out copies and bare arrows cannot be read
+  if (trace || (movement && !/[\s[]t_/.test(key))) return { status: 'problem', key, why: 'It has movement that could not be read. Open it, write each gap as t, and draw an arrow from the t to what moved.' };
   const filled = completeKey(drawn);
   const full = filled.added.length && !keyProblems(toBracket(filled.tree)).length ? toBracket(filled.tree) : null;
   if (full) return { status: 'levels', key, full, why: 'Skips a level: ' + [...new Set(filled.added)].join('; ') + '.' };

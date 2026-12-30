@@ -16,6 +16,8 @@ The Worker holds the key, only answers requests from the site, rate-limits per v
 - `ALLOWED_ORIGINS` (wrangler.toml) is the list of sites allowed to call it. Add a localhost origin while testing.
 - Photos pass through Cloudflare and the model provider and are not kept by this code. The app says so before sending.
 
+The IPA and Teaching tabs sends `mode: "ipa"` or `mode: "rules"` to read transcriptions and rules.
+
 After changing `worker.js` run `wrangler deploy` again. Until you do, the tree photo reader keeps working but the Glosses tab says the photo service needs updating.
 
 ## Accounts and subscriptions (optional)
@@ -85,3 +87,16 @@ To go live: repeat step 3 with the *Live* app, set `PAYPAL_ENV = "live"`, and de
 **Free instructor licences** (the larger size) for yourself or testers (their students are covered too): `wrangler secret put FREE_ACCOUNTS`, a comma-separated list of account IDs (shown in the Account window) or of email addresses proven by Google or an emailed code.
 
 PayPal does not act as the seller, so VAT and other sales tax are yours to sort out. Refunds are made in PayPal; cancel the subscription there too.
+
+## Online classes (optional, free to students and teachers)
+
+Sign-in, class codes, marking on the server and a gradebook (`courses.js`). They use the same database and sign-in as
+accounts, but need no payments. Do steps for the database and a sign-in provider above, then:
+
+```bash
+wrangler d1 execute trees-accounts --remote --file=schema-courses.sql
+```
+
+Set `COURSES = "true"` in `wrangler.toml` and run `wrangler deploy`. It works with `REQUIRE_SUBSCRIPTION` either way.
+Before real students use it, check that `privacy.html` says what you need it to and that your university allows it.
+`courses.js` imports the question checkers from the folder above, so deploy from a full copy of the repository.
