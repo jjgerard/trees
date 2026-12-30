@@ -77,7 +77,7 @@ owns the engines, the pages and the question format. The schema above is the agr
 | 0. Join up | `main` merged. Start again fixed. Not yet published; the new front page is still unpublished |
 | 1. New navigation | Done. Old links and saved work carry over |
 | 2. One question format | Done: 15 question types, four template courses |
-| 3. Courses | Built, switched off (`COURSES`): publish, join, server marking. Needs setting up (`worker/README.md`) |
+| 3. Courses | Built and switched on (`COURSES`): publish, join, server marking. Live once the Worker is deployed |
 | 4. Instructor | Done: builder, import, preview, gradebook, CSV |
 | 5. Student | Done: classes, due dates, progress, feedback, hand-in |
 | 6. Semantics | Done: types, truth, lambda expressions, composition (including predicate abstraction) |

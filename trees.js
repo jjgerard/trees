@@ -1,4 +1,4 @@
-// Tree studio: draw publication-quality syntax trees from labelled brackets or LaTeX (qtree / forest),
+// LingOnline: draw publication-quality syntax trees from labelled brackets or LaTeX (qtree / forest),
 // then adjust by hand (drag, retype, triangles, movement arrows) and export SVG / PNG / PDF.
 // Self-contained, no build step and no dependencies. All sizes are in points (1 unit = 1 pt).
 (() => {
@@ -383,7 +383,7 @@ function toTikz(standalone) {
   }
   const defs = [...colors].map(([hex, name]) => `  \\definecolor{${name}}{HTML}{${hex.slice(1).toUpperCase()}}`);
   const body = ['\\begin{tikzpicture}[x=1pt, y=1pt]', ...defs, ...out, '\\end{tikzpicture}'].join('\n');
-  const head = `% Tree studio: TikZ with exact positions. Needs \\usepackage{tikz}${usesSout ? ' and \\usepackage{ulem}' : ''}.\n% Text uses the surrounding document's font; for ∅, Greek etc. any normal LaTeX engine is fine.\n`;
+  const head = `% LingOnline: TikZ with exact positions. Needs \\usepackage{tikz}${usesSout ? ' and \\usepackage{ulem}' : ''}.\n% Text uses the surrounding document's font; for ∅, Greek etc. any normal LaTeX engine is fine.\n`;
   if (!standalone) return head + body;
   return `\\documentclass[border=4pt]{standalone}\n\\usepackage{tikz}\n${usesSout ? '\\usepackage{ulem}\n' : ''}\\begin{document}\n${body}\n\\end{document}\n`;
 }
