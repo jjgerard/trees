@@ -74,29 +74,41 @@ function draw(note = '') {
     el('p', {}, dialog, me.email || 'Signed in');
     const date = me.until ? new Date(me.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     if (me.teacher) el('p', {}, dialog, `The photo features are included through ${me.teacher}’s licence. You pay nothing.`);
+    const flat = config.plans.filter(p => !teaches(p.kind));
+    // a licence on sale to this person: never a smaller one than they have
+    const teaching = config.plans.filter(p => teaches(p.kind) && !(me.plan === 'class60' && p.kind === 'class30'));
+    const licences = () => {
+      if (!teaching.length) return;
+      el('h3', {}, dialog, 'For teaching, by semester');
+      el('p', {}, dialog, 'One payment, for six months: you, and your students free of charge. The class shares the photos. It does not renew.'
+        + (teaches(me.plan) ? ' Buying the same size again adds six months and a fresh lot of photos straight away, in place of any unused.' : ''));
+      for (const p of teaching) act(row(), `${p.seats} students, ${p.photos} photos: ${money(p.amount)}`,
+        async () => { location.href = (await call('/buy', { plan: p.kind })).url; }, 'strong');
+    };
+    const cancel = () => act(row(), 'Cancel subscription', async () => {
+      if (!confirm('Cancel? PayPal takes no more payments, and you keep what you have paid for until it runs out.')) return draw();
+      await call('/cancel', {}); await refresh(); draw('Your subscription is cancelled.');
+    });
     if (me.free) el('p', {}, dialog, 'You have an instructor licence, free of charge.');
-    else if (me.renews) {
-      el('p', {}, dialog, `You have ${teaches(me.plan) ? `an ${PLANS[me.plan].replace('I', 'i')}` : `the ${PLANS[me.plan].toLowerCase()} plan`}.` + (date ? ` It renews on ${date}.` : ''));
-      act(row(), 'Cancel subscription', async () => {
-        if (!confirm(`Cancel? PayPal takes no more payments, and ${teaches(me.plan) ? 'you and your students keep' : 'you keep'} the photo features until what you have paid for runs out.`)) return draw();
-        await call('/cancel', {}); await refresh(); draw('Your subscription is cancelled.');
-      });
+    else if (teaches(me.plan)) {
+      el('p', {}, dialog, `You have an ${PLANS[me.plan].replace('I', 'i')} until ${date}.`);
+      if (me.renews) { el('p', {}, dialog, `You also pay monthly for the ${PLANS[me.monthly].toLowerCase()} plan.`); cancel(); }
+      licences();
+    } else if (me.renews) {
+      el('p', {}, dialog, `You have the ${PLANS[me.plan].toLowerCase()} plan.` + (date ? ` It renews on ${date}.` : ''));
+      cancel();
+      licences();
     } else if (me.plan || !me.teacher) {
-      el('p', {}, dialog, me.plan ? `Cancelled. ${teaches(me.plan) ? 'You and your students have' : 'You have'} the photo features until ${date}.`
+      el('p', {}, dialog, me.plan ? `Cancelled. You have the photo features until ${date}.`
         : 'No subscription yet. Students: use your instructor’s link, or enter the code from it.');
       if (!me.plan) codeForm();
-      const offer = (kind, label) => act(row(), label, async () => { location.href = (await call('/checkout', { plan: kind })).url; }, 'strong');
-      const flat = config.plans.filter(p => !teaches(p.kind)), teaching = config.plans.filter(p => teaches(p.kind));
       if (flat.length) {
         el('h3', {}, dialog, 'Monthly, for yourself');
-        for (const p of flat) offer(p.kind, `${PLANS[p.kind]}: ${p.photos} photos a month${p.price ? ', ' + p.price : ''}`);
+        for (const p of flat) act(row(), `${PLANS[p.kind]}: ${p.photos} photos a month${p.price ? ', ' + p.price : ''}`,
+          async () => { location.href = (await call('/checkout', { plan: p.kind })).url; }, 'strong');
+        el('p', { className: 'muted' }, dialog, 'PayPal takes a monthly payment until you cancel, which you can do here at any time.');
       }
-      if (teaching.length) {
-        el('h3', {}, dialog, 'For teaching, by semester');
-        el('p', {}, dialog, 'You, and your students free of charge. The class shares the photos.');
-        for (const p of teaching) offer(p.kind, `${p.seats} students, ${p.photos} photos a semester${p.price ? ', ' + p.price : ''}`);
-      }
-      el('p', { className: 'muted' }, dialog, 'PayPal takes payment until you cancel, which you can do here at any time. A semester is charged as six months.');
+      licences();
     }
     if (me.class) classPanel(me.class, act, row);
     if (me.left !== null && me.left !== undefined) el('p', {}, dialog, `${me.left} of this month’s photos left.`);
@@ -202,7 +214,7 @@ async function returned() {
     await refresh();
     let note = 'No payment was taken.';
     if (bought === '1' && me) {
-      try { await call('/collect', { order }); await refresh(); note = 'Thank you. Your photos have been added.'; } catch (e) { note = e.message; }
+      try { const { plan } = await call('/collect', { order }); await refresh(); note = `Thank you. ${plan ? 'Your licence has started.' : 'Your photos have been added.'}`; } catch (e) { note = e.message; }
     }
     open(note);
   } else if (invite !== null) {

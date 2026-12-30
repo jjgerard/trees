@@ -11,7 +11,7 @@ CREATE INDEX IF NOT EXISTS subscriptions_user ON subscriptions (user_id);
 CREATE TABLE IF NOT EXISTS classes (owner_id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS members (user_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, joined INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS members_owner ON members (owner_id);
--- bundles of photos paid for once; a bundle is added to the account when PayPal says the money is taken
-CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, photos INTEGER NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL);
+-- things paid for once: a bundle of photos (plan is null) or a semester's licence; given out when PayPal says the money is taken
+CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, photos INTEGER NOT NULL, plan TEXT, status TEXT NOT NULL, created INTEGER NOT NULL);
 -- photos read per person: per day ('2027-03-09') or per month ('2027-03'), whichever their plan counts
 CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, period TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, period));

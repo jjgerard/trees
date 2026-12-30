@@ -24,8 +24,8 @@ Turns the three photo features (photo to tree, photo to gloss, pictures in an as
 What can be sold (each is offered only once its price or plan id is filled in):
 
 - **Instructor licence, two sizes** (30 or 60 students): the students use it free, through a class link shown in the
-  Account window. The class shares `PHOTOS_CLASS30` / `60` photos a semester. Make these as `SEMESTER` plans, which
-  PayPal charges every six months until cancelled.
+  Account window. The class shares `PHOTOS_CLASS30` / `60` photos a semester. Paid once (`PRICE_CLASS30` / `60`), it
+  lasts six months and stops; buying again adds six months and a fresh lot of photos.
 - **Low, medium and high use:** flat monthly rates for one person, `PHOTOS_LOW` / `MEDIUM` / `HIGH` photos a calendar month.
 - **Pay per photo:** a bundle of `PACK_PHOTOS` bought once (`PACK_PRICE`), used after any plan allowance.
 
@@ -67,18 +67,15 @@ wrangler secret put PAYPAL_CLIENT_ID
 wrangler secret put PAYPAL_SECRET
 ```
 
-Make each subscription plan (`class30`, `class60`, `low`, `medium`, `high`; price, currency, `MONTH`, `SEMESTER` or `YEAR`), with the same ID and
+Make each subscription plan (`low`, `medium`, `high`; price, currency, `MONTH` or `YEAR`), with the same ID and
 secret in your terminal's environment, and copy the line each prints into `wrangler.toml`. A plan left empty is not offered.
 
 ```bash
 PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox low 2.50 GBP MONTH
 ```
 
-```bash
-PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox class30 15.00 GBP SEMESTER
-```
-
-Pay per photo needs no plan: just set `PACK_PRICE`.
+The instructor licences and pay per photo need no plan: just set `PRICE_CLASS30`, `PRICE_CLASS60` and `PACK_PRICE`. A refund made
+in PayPal does not take back what was bought.
 
 In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events, *Payment sale completed*, *Payment capture completed* and *Checkout order approved*; put its ID in `PAYPAL_WEBHOOK_ID`.
 

@@ -9,8 +9,8 @@ MODEL = "claude-sonnet-5-5"
 # --- paid photo features (see README.md). Off until this is "true" and the D1 block below is filled in.
 REQUIRE_SUBSCRIPTION = "false"
 SITE_URL = "https://jjgerard.github.io/trees/"
-PRICE_CLASS30 = "£15 a semester"        # instructor licence, small class. PRICE_… is only what people are shown:
-PRICE_CLASS60 = "£30 a semester"        # instructor licence, big class. PayPal charges what its plan says.
+PRICE_CLASS30 = "15.00"             # instructor licence, small class: paid once, lasts six months. Empty = not offered
+PRICE_CLASS60 = "30.00"             # instructor licence, big class. These are charged; the monthly PRICE_… below are only shown
 SEATS_CLASS30 = "30"                # students
 SEATS_CLASS60 = "60"
 PHOTOS_CLASS30 = "300"              # photos a semester, shared by the class
@@ -22,16 +22,14 @@ PHOTOS_LOW = "30"                   # photos a month on each
 PHOTOS_MEDIUM = "150"
 PHOTOS_HIGH = "400"
 PACK_PRICE = "3.00"                 # pay per photo: the price of a bundle; empty = not offered
-PACK_CURRENCY = "GBP"
+CURRENCY = "GBP"                    # for the licences and bundles
 PACK_PHOTOS = "25"                  # photos in a bundle
 DAILY_PHOTOS = "30"                 # per person, on an instructor licence or in a class
 MS_CLIENT_ID = ""                   # from the Microsoft Entra app registration
 GOOGLE_CLIENT_ID = ""               # from the Google Cloud OAuth client
 MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
 PAYPAL_ENV = "sandbox"              # "live" once tested
-PAYPAL_PLAN_CLASS30 = ""            # printed by make-plan.mjs; a plan left empty is not offered
-PAYPAL_PLAN_CLASS60 = ""
-PAYPAL_PLAN_LOW = ""
+PAYPAL_PLAN_LOW = ""                # printed by make-plan.mjs; a plan left empty is not offered
 PAYPAL_PLAN_MEDIUM = ""
 PAYPAL_PLAN_HIGH = ""
 PAYPAL_WEBHOOK_ID = ""

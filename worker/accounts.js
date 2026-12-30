@@ -20,7 +20,8 @@ export async function userOf(req, env) {
 }
 
 // The plans. There are two sizes of instructor's licence, each with its own number of students and of photos a semester shared
-// by the whole class. An instructor's licence also lets in the students who use the instructor's link, for as long as it lasts.
+// by the whole class. A licence is paid for once, lasts six months and then stops; it also lets in the students who use the
+// instructor's link, for as long as it lasts. Buying again adds six months and a fresh lot of photos.
 // The individual plans are flat rates for one person, a number of photos a month. Anyone may instead (or as well) pay
 // per photo, in bundles bought once. A place on the free list counts as the larger licence.
 const TIERS = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
@@ -28,24 +29,31 @@ const CLASSES = { class30: ['30', 30, 300], class60: ['60', 60, 600] };         
 export const isClass = plan => Object.hasOwn(CLASSES, plan || '');
 const classSize = (env, plan) => { const [n, seats, photos] = CLASSES[plan];
   return { seats: Number(env['SEATS_CLASS' + n]) || seats, photos: Number(env['PHOTOS_CLASS' + n]) || photos }; };
-const planIds = env => ({ class30: env.PAYPAL_PLAN_CLASS30, class60: env.PAYPAL_PLAN_CLASS60, ...Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, env['PAYPAL_PLAN_' + v]])) });
+const SEMESTER_MONTHS = 6;
+const amount = value => /^\d+(\.\d\d)?$/.test(value || '');
+const currency = env => env.CURRENCY || 'GBP';
+// what a licence costs, or null when that size is not on sale
+const classPrice = (env, plan) => { const value = env['PRICE_' + plan.toUpperCase()]; return amount(value) ? { price: value, currency: currency(env) } : null; };
+const planIds = env => ({ ...Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, env['PAYPAL_PLAN_' + v]])) });
 const allowance = (env, plan) => Number(env['PHOTOS_' + TIERS[plan]]) || { low: 20, medium: 100, high: 500 }[plan];
-export const plans = env => Object.entries(planIds(env)).filter(([, id]) => id).map(([kind]) => ({
-  kind, price: env['PRICE_' + (TIERS[kind] || kind.toUpperCase())] || '',
-  ...(isClass(kind) ? classSize(env, kind) : { photos: allowance(env, kind) }) }));
-export const pack = env => (/^\d+(\.\d\d)?$/.test(env.PACK_PRICE || '') ? { price: env.PACK_PRICE, currency: env.PACK_CURRENCY || 'GBP', photos: Number(env.PACK_PHOTOS) || 10 } : null);
-// -> { subscribed (may read photos), plan (their own: 'class30', 'class60', a tier or null), free, renews, until, subscription, teacher, credits }
+export const plans = env => [
+  ...Object.keys(CLASSES).filter(kind => classPrice(env, kind)).map(kind => ({ kind, amount: classPrice(env, kind), ...classSize(env, kind) })),
+  ...Object.entries(planIds(env)).filter(([, id]) => id).map(([kind]) => ({ kind, price: env['PRICE_' + TIERS[kind]] || '', photos: allowance(env, kind) })),
+];
+export const pack = env => (amount(env.PACK_PRICE) ? { price: env.PACK_PRICE, currency: currency(env), photos: Number(env.PACK_PHOTOS) || 10 } : null);
+// -> { subscribed (may read photos), plan (their own: 'class30', 'class60', a tier or null), until, free, renews, monthly (the
+// plan being paid monthly) and subscription (its id), teacher, credits }
 async function licence(env, user) {
   // people let in without paying: listed by account id (shown in their account window), or by an email the provider vouches for
   const list = (env.FREE_ACCOUNTS || '').toLowerCase().split(/[\s,]+/);
   const free = list.includes(user.id) || (!!user.verified && list.includes(user.email));
   const subs = await all(env, 'SELECT id, plan, status, paid_until FROM subscriptions WHERE user_id = ?', user.id);
-  // paying now, or cancelled with time already paid for still to run
-  const running = subs.filter(s => s.status === 'ACTIVE' || (s.status === 'CANCELLED' && s.paid_until > Date.now()));
+  // paying now, or with time already paid for still to run: a cancelled plan, or a licence bought once
+  const running = subs.filter(s => s.status === 'ACTIVE' || (['CANCELLED', 'PAID'].includes(s.status) && s.paid_until > Date.now()));
   const rank = p => ['low', 'medium', 'high', 'class30', 'class60'].indexOf(p);
-  running.sort((a, b) => rank(b.plan) - rank(a.plan) || (b.status === 'ACTIVE') - (a.status === 'ACTIVE'));
-  const live = running[0];
-  return { plan: free ? 'class60' : live?.plan || null, free, renews: running.some(s => s.status === 'ACTIVE'), until: live?.paid_until || null, subscription: live?.id || null };
+  running.sort((a, b) => rank(b.plan) - rank(a.plan) || (b.status === 'ACTIVE') - (a.status === 'ACTIVE') || b.paid_until - a.paid_until);
+  const live = running[0], paying = running.find(s => s.status === 'ACTIVE');
+  return { plan: free ? 'class60' : live?.plan || null, until: live?.paid_until || null, free, renews: !!paying, monthly: paying?.plan || null, subscription: paying?.id || null };
 }
 
 export async function standing(env, user) {
@@ -111,13 +119,19 @@ export async function takePhoto(env, user, now) {
 
 // A bundle, once PayPal has the money: added once however many times we are told about it.
 async function collect(env, id) {
-  const order = await one(env, "SELECT user_id, photos FROM orders WHERE id = ? AND status = 'NEW'", id);
+  const order = await one(env, "SELECT user_id, photos, plan FROM orders WHERE id = ? AND status = 'NEW'", id);
   if (!order) return false;
   let o = await paypal(env, '/v2/checkout/orders/' + encodeURIComponent(id));
   if (o.status === 'APPROVED') o = await paypal(env, `/v2/checkout/orders/${encodeURIComponent(id)}/capture`, {});
   if (o.status !== 'COMPLETED' || o.purchase_units?.[0]?.payments?.captures?.[0]?.status !== 'COMPLETED') return false;
   if (!(await run(env, "UPDATE orders SET status = 'PAID' WHERE id = ? AND status = 'NEW'", id)).meta.changes) return false;
-  await run(env, 'UPDATE users SET credits = credits + ? WHERE id = ?', order.photos, order.user_id);
+  if (order.plan) {
+    // bought while the same licence is still running: the six months go on the end of it
+    const last = await one(env, "SELECT MAX(paid_until) AS end FROM subscriptions WHERE user_id = ? AND plan = ? AND status = 'PAID'", order.user_id, order.plan);
+    const end = new Date(Math.max(Date.now(), last?.end || 0));
+    end.setUTCMonth(end.getUTCMonth() + SEMESTER_MONTHS);
+    await run(env, "INSERT INTO subscriptions (id, user_id, plan, status, paid_until, updated) VALUES (?, ?, ?, 'PAID', ?, ?)", id, order.user_id, order.plan, end.getTime(), Date.now());
+  } else await run(env, 'UPDATE users SET credits = credits + ? WHERE id = ?', order.photos, order.user_id);
   return true;
 }
 
@@ -332,27 +346,30 @@ export async function accounts(path, req, env, json) {
     return json({ url });
   }
 
-  // pay per photo: a bundle bought once
+  // paid once: a semester's licence (`plan`), or otherwise a bundle of photos
   if (path === '/buy' && req.method === 'POST') {
-    const p = pack(env);
+    const plan = isClass(body.plan) ? body.plan : null;
+    const p = plan ? classPrice(env, plan) : body.plan ? null : pack(env);
     if (!p) return json({ error: 'Not on offer.' }, 404);
+    if (plan === 'class30' && (await licence(env, user)).plan === 'class60') return json({ error: 'You already have the big class licence.' }, 409);
+    const what = plan ? `instructor licence for one semester, ${classSize(env, plan).seats} students` : `${p.photos} photos`;
     const o = await paypal(env, '/v2/checkout/orders', {
       intent: 'CAPTURE',
-      purchase_units: [{ custom_id: user.id, description: `Tree studio: ${p.photos} photos`, amount: { currency_code: p.currency, value: p.price } }],
+      purchase_units: [{ custom_id: user.id, description: `Tree studio: ${what}`, amount: { currency_code: p.currency, value: p.price } }],
       application_context: { brand_name: 'Tree studio', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING',
         return_url: env.SITE_URL + '?bought=1', cancel_url: env.SITE_URL + '?bought=0' },
     });
     const url = o.links?.find(l => l.rel === 'approve' || l.rel === 'payer-action')?.href;
     if (!url) throw new Error('PayPal gave no approval link');
-    await run(env, "INSERT INTO orders (id, user_id, photos, status, created) VALUES (?, ?, ?, 'NEW', ?)", o.id, user.id, p.photos, Date.now());
+    await run(env, "INSERT INTO orders (id, user_id, photos, plan, status, created) VALUES (?, ?, ?, ?, 'NEW', ?)", o.id, user.id, plan ? 0 : p.photos, plan, Date.now());
     return json({ url });
   }
   // back from PayPal: take the money (only now is anything charged) and add the photos
   if (path === '/collect' && req.method === 'POST') {
-    const mine = await one(env, 'SELECT id, status FROM orders WHERE id = ? AND user_id = ?', String(body.order || ''), user.id);
+    const mine = await one(env, 'SELECT id, status, plan FROM orders WHERE id = ? AND user_id = ?', String(body.order || ''), user.id);
     if (!mine) return json({ error: 'That purchase was not found.' }, 404);
     const done = mine.status === 'PAID' || await collect(env, mine.id);
-    return done ? json({ ok: true }) : json({ error: 'PayPal has not completed that payment.' }, 402);
+    return done ? json({ ok: true, plan: mine.plan }) : json({ error: 'PayPal has not completed that payment.' }, 402);
   }
 
   if (path === '/cancel' && req.method === 'POST') { await cancel(env, user); return json({ ok: true, ...await standing(env, user) }); }
