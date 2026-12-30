@@ -56,7 +56,7 @@ let marks = null;             // marking: Map of node id (string) -> 'ok' | 'wro
 let space = null, parked = null;   // set while a question borrows the editor; parked holds the Trees tab's own page
 let view = { x: 0, y: 0, k: 2 };
 let L = null, bounds = null;  // layout of the current doc and the bounds of what is drawn
-let ui = { text: false, cat: 'X', zero: true };   // saved with the page, but not part of the tree
+let ui = { mode: 'build', text: false, cat: 'X', zero: true };   // saved with the page, but not part of the tree
 let preview = null;           // where a piece being dragged would join: { type:'child'|'parent'|'relabel', id, cx, cy }
 let armed = null;             // { from: nodeId } while waiting for the arrow's landing node
 let undoStack = [], redoStack = [];
@@ -690,7 +690,7 @@ function placeNodeBar() {
   drawAdd(f);
   const x = view.x + ln.x * view.k;
   let y = view.y + ln.top * view.k - bar.offsetHeight - 8;
-  if (y < 44) y = view.y + ln.bot * view.k + 10;          // no room above (too close to the top): go below
+  if (y < 44) y = view.y + ln.bot * view.k + 10;          // no room above (the Build / Nudge switch lives there): go below
   const half = bar.offsetWidth / 2 + 4;
   bar.style.left = Math.max(half, Math.min(stage.clientWidth - half, x)) + 'px';
   bar.style.top = y + 'px';
@@ -1082,7 +1082,7 @@ board.addEventListener('pointerdown', e => {
     if (lastTap.id === tgt.dataset.nid && now - lastTap.t < 380) { sel = { kind: 'node', id }; paintOverlay(); refreshUI(); setTimeout(() => openEditor(id, virt), 30); lastTap = { t: 0, id: null }; gesture = null; return; }
     lastTap = { t: now, id: tgt.dataset.nid };
     sel = { kind: 'node', id }; paintOverlay(); refreshUI();
-    gesture = { type: 'node', id, lx: e.clientX, ly: e.clientY, before: snapshot(), moved: false, solo: false, build: !shiftOf(e), sx: e.clientX, sy: e.clientY };
+    gesture = { type: 'node', id, lx: e.clientX, ly: e.clientY, before: snapshot(), moved: false, solo: ui.mode === 'nudge' && shiftOf(e), build: ui.mode === 'build' && !shiftOf(e), sx: e.clientX, sy: e.clientY };
     return;
   }
   if (tgt && tgt.dataset.aid) { sel = { kind: 'arrow', id: +tgt.dataset.aid }; paintOverlay(); refreshUI(); gesture = null; return; }
@@ -1210,6 +1210,7 @@ function moveSelection(key) {                // arrows walk the tree: up to the 
   if (to) selectNode(to.id);
 }
 function zoomBy(f) { const r = stage.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); }
+function toggleMode() { ui.mode = ui.mode === 'build' ? 'nudge' : 'build'; applyUI(); save(); toast(ui.mode === 'build' ? 'Build: dragging joins and pulls pieces off' : 'Nudge: dragging only slides'); }
 document.addEventListener('keydown', e => {
   if (document.body.matches('.gloss-tab, .ipa-tab, .teach-tab:not(.tree-q)')) return;       // the other tabs have their own pages
   if (document.querySelector('dialog[open]')) return;
@@ -1227,6 +1228,7 @@ document.addEventListener('keydown', e => {
     if (k === '0') { e.preventDefault(); fit(); return; }
     if (k === '+' || k === '=') { e.preventDefault(); zoomBy(1.25); return; }
     if (k === '-') { e.preventDefault(); zoomBy(0.8); return; }
+    if (lower === 'm') { e.preventDefault(); toggleMode(); return; }
     if (k.startsWith('Arrow')) { e.preventDefault(); moveSelection(k); return; }
   }
   const id = selNodeId();
@@ -1613,12 +1615,14 @@ $('parts').addEventListener('pointercancel', e => endPaletteDrag(e, true));
 // ------------------------------------------------------------------ mode switch and the text pane
 const isNarrow = () => window.matchMedia('(max-width: 900px)').matches;
 function applyUI() {
+  for (const b of $('seg-mode').querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === ui.mode);
   $('left').hidden = !ui.text;
   $('btn-text').classList.toggle('on', ui.text);
   $('btn-text').setAttribute('aria-pressed', ui.text ? 'true' : 'false');
   delete ui.answering;
   refreshShelf();
 }
+$('seg-mode').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) { ui.mode = b.dataset.mode; applyUI(); save(); } });
 $('btn-text').addEventListener('click', () => {
   const before = stage.clientWidth;
   ui.text = !ui.text;
