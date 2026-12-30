@@ -382,6 +382,8 @@ body.tree-q #parts [data-tile=tri], body.tree-q #parts [data-tile=word], body.tr
 }
 #dlg-account { width: min(420px, calc(100vw - 24px)); }
 #dlg-account .btns { margin: 10px 0; }
+#dlg-account .btns.account-ways { flex-direction: column; align-items: stretch; }
+#dlg-account .account-ways button { min-height: 40px; }
 #dlg-account .account-note { font-weight: 700; }
 #dlg-account .muted { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 #dlg-account h3 { margin: 16px 0 4px; font-size: 15px; }

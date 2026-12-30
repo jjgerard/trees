@@ -67,13 +67,15 @@ function draw(note = '') {
     return b;
   };
   if (!me) {
-    el('p', {}, dialog, !config.paid || (teaching() && !held()) ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
-      : 'Picture → tree/gloss/IPA is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
-    comingSoon();
+    // one line saying why, then the buttons: plans and prices wait until they are signed in
+    el('p', {}, dialog, held() ? 'Sign in to join your instructor’s class. It is free for students.'
+      : !config.paid || teaching() ? 'Free. You only need it for online classes.'
+      : 'You only need it for online classes and picture → tree/gloss/IPA. Everything else works without it.');
     const r = row();
-    for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
+    r.classList.add('account-ways');
+    for (const p of config.providers) if (p !== 'email') act(r, 'Continue with ' + NAMES[p], () => signIn(p), 'strong');
     if (config.providers.includes('email')) emailForm(config.providers.length > 1);
-    el('p', { className: 'muted' }, dialog, 'Use the same one each time: each is a separate account.');
+    el('p', { className: 'muted' }, dialog, 'Next time, use the same button, or you will get a second, empty account.');
   } else {
     el('p', {}, dialog, me.email || 'Signed in');
     if (!config.paid) {                                                    // courses only: nothing to buy
