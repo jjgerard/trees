@@ -6,9 +6,30 @@ compatibility_date = "2025-01-01"
 ALLOWED_ORIGINS = "https://jjgerard.github.io"
 MODEL = "claude-sonnet-5-5"
 
+# --- paid photo features (see README.md). Off until this is "true" and the D1 block below is filled in.
+REQUIRE_SUBSCRIPTION = "false"
+SITE_URL = "https://jjgerard.github.io/trees/"
+PRICE_TEXT = ""                     # shown to people, e.g. "£3 a month"
+MS_CLIENT_ID = ""                   # from the Microsoft Entra app registration
+GOOGLE_CLIENT_ID = ""               # from the Google Cloud OAuth client
+MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
+PAYPAL_ENV = "sandbox"              # "live" once tested
+PAYPAL_PLAN_ID = ""                 # printed by make-plan.mjs
+PAYPAL_WEBHOOK_ID = ""
+# secrets, set with `wrangler secret put`, never written here: MS_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, PAYPAL_CLIENT_ID, PAYPAL_SECRET, FREE_ACCOUNTS
+
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "trees-accounts"
+# database_id = "paste the id that `wrangler d1 create trees-accounts` prints"
+
 # 10 photos per minute per visitor
 [[unsafe.bindings]]
 name = "LIMITER"
 type = "ratelimit"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# emailed sign-in codes (needs the paid Workers plan); leave commented out and that option stays hidden
+# [[send_email]]
+# name = "EMAIL"

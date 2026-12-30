@@ -1,0 +1,24 @@
+// Run once to create the monthly or yearly plan in PayPal; it prints the plan id to put in wrangler.toml.
+//   PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox 3.00 GBP MONTH
+const [mode, price, currency = 'GBP', unit = 'MONTH'] = process.argv.slice(2);
+const { PAYPAL_CLIENT_ID: id, PAYPAL_SECRET: secret } = process.env;
+if (!['sandbox', 'live'].includes(mode) || !/^\d+(\.\d\d)?$/.test(price || '') || !['MONTH', 'YEAR'].includes(unit) || !id || !secret) {
+  console.error('Usage: PAYPAL_CLIENT_ID=… PAYPAL_SECRET=… node make-plan.mjs sandbox|live 3.00 [GBP] [MONTH|YEAR]');
+  process.exit(1);
+}
+const base = mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+async function call(path, headers, body) {
+  const r = await fetch(base + path, { method: 'POST', headers, body });
+  if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
+  return r.json();
+}
+const { access_token } = await call('/v1/oauth2/token', { Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, 'grant_type=client_credentials');
+const json = { Authorization: 'Bearer ' + access_token, 'Content-Type': 'application/json' };
+const product = await call('/v1/catalogs/products', json, JSON.stringify({ name: 'Tree studio photo features', type: 'SERVICE', category: 'SOFTWARE' }));
+const plan = await call('/v1/billing/plans', json, JSON.stringify({
+  product_id: product.id, name: `Tree studio (${unit === 'MONTH' ? 'monthly' : 'yearly'})`,
+  billing_cycles: [{ frequency: { interval_unit: unit, interval_count: 1 }, tenure_type: 'REGULAR', sequence: 1, total_cycles: 0,
+    pricing_scheme: { fixed_price: { value: price, currency_code: currency } } }],
+  payment_preferences: { auto_bill_outstanding: true, payment_failure_threshold: 2 },
+}));
+console.log(`PAYPAL_PLAN_ID = "${plan.id}"`);

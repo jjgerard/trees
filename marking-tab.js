@@ -291,12 +291,13 @@ async function readPictures(pictures, count) {
       const image = await TS.photoToJpeg(p.blob);
       let r, d;
       for (let tries = 0; ; tries++) {
-        r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
+        r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', ...TS.account?.headers() }, body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
         d = await r.json().catch(() => ({}));
         if (r.status !== 429 || tries === 3) break;
         say(`Waiting a moment before picture ${i + 1}…`);              // the reader limits how fast pictures come
         await new Promise(done => setTimeout(done, 20000));
       }
+      if (TS.account?.refused(r.status)) { count.notes.push('Pictures were not read: sign in with a subscription and import them again.'); break; }
       if (!r.ok || !d.tree) wait({ sentence: p.name, why: d.error || 'Could not read this picture.' });
       else importTree(d.tree, !!(d.arrows || []).length, count, p.name);
     } catch (e) { wait({ sentence: p.name, why: 'Could not read this picture.' }); }

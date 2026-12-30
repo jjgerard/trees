@@ -17,3 +17,54 @@ The Worker holds the key, only answers requests from the site, rate-limits per v
 - Photos pass through Cloudflare and the model provider and are not kept by this code. The app says so before sending.
 
 After changing `worker.js` run `wrangler deploy` again. Until you do, the tree photo reader keeps working but the Glosses tab says the photo service needs updating.
+
+## Accounts and subscriptions (optional)
+
+Turns the three photo features (photo to tree, photo to gloss, pictures in an assignment import) into subscriber features.
+Drawing, glosses and marking stay free with no account. Nothing changes until `REQUIRE_SUBSCRIPTION` is `"true"`, so do
+all of this first and switch on last. Run the commands from this folder. **Secrets go in with `wrangler secret put`, never into a file or a chat.**
+
+**1. Database**
+
+```bash
+wrangler d1 create trees-accounts
+```
+
+Uncomment the `[[d1_databases]]` block in `wrangler.toml`, paste in the id it printed, then:
+
+```bash
+wrangler d1 execute trees-accounts --remote --file=schema.sql
+```
+
+**2. Ways to sign in** (each appears on the site only once it is set up). `WORKER` below is `https://trees-photo.tree-studio.workers.dev`.
+
+- **Microsoft:** in the [Entra admin centre](https://entra.microsoft.com), App registrations → New registration. Accounts: *any organizational directory and personal Microsoft accounts*. Redirect URI (Web): `WORKER/auth/callback`. Copy the Application (client) ID into `MS_CLIENT_ID`; under Certificates & secrets make a secret and run `wrangler secret put MS_CLIENT_SECRET`. The secret expires: note the date. Some universities make their IT team approve an app before staff or students can use it.
+- **Google:** in [Google Cloud console](https://console.cloud.google.com), create a project, set up the consent screen (External, then publish it), and create an OAuth client of type *Web application* with redirect URI `WORKER/auth/callback`. Put the client ID in `GOOGLE_CLIENT_ID` and run `wrangler secret put GOOGLE_CLIENT_SECRET`.
+- **Email codes:** needs the **paid Workers plan** and a domain whose DNS is on Cloudflare. In the dashboard, Email Service → Email Sending → Onboard Domain. Set `MAIL_FROM` to an address on it and uncomment the `[[send_email]]` block. Cloudflare labels Email Sending beta.
+
+**3. PayPal**
+
+In the [developer dashboard](https://developer.paypal.com/dashboard/) (a Business account is needed to take real money), create an app and note its client ID and secret. Start with **Sandbox**.
+
+```bash
+wrangler secret put PAYPAL_CLIENT_ID
+```
+
+```bash
+wrangler secret put PAYPAL_SECRET
+```
+
+Make the plan (price, currency, `MONTH` or `YEAR`), with the same ID and secret in your terminal's environment, and copy what it prints into `wrangler.toml`:
+
+```bash
+PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox 3.00 GBP MONTH
+```
+
+In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events and *Payment sale completed*; put its ID in `PAYPAL_WEBHOOK_ID`.
+
+**4. Switch on:** set `PRICE_TEXT`, set `REQUIRE_SUBSCRIPTION = "true"`, then `wrangler deploy`. Test with a sandbox buyer account.
+To go live: repeat step 3 with the *Live* app, set `PAYPAL_ENV = "live"`, and deploy again.
+
+**Free access** for yourself or testers: `wrangler secret put FREE_ACCOUNTS`, a comma-separated list of account IDs (shown in the Account window) or of email addresses proven by Google or an emailed code.
+
+PayPal does not act as the seller, so VAT and other sales tax are yours to sort out. Refunds are made in PayPal; cancel the subscription there too.

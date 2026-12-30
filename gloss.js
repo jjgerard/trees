@@ -484,9 +484,10 @@ async function readPhoto(file) {
   const btn = $('g-photo'), was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading…';
   try {
     const image = await TS.photoToJpeg(file);
-    const r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', ...TS.account?.headers() },
       body: JSON.stringify({ image, media_type: 'image/jpeg', mode: 'gloss' }) });
     const d = await r.json().catch(() => ({}));
+    if (TS.account?.refused(r.status)) return;
     if (!Array.isArray(d.examples)) {
       // an older worker only knows trees and answers "No tree found": say what is really wrong
       toast(!d.error ? 'Could not read that photo' : /tree/i.test(d.error) ? 'The photo service needs updating to read glosses (see worker/README.md).' : d.error);

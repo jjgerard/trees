@@ -2,6 +2,8 @@
 // A tiny Cloudflare Worker that holds the Anthropic API key so students don't need one.
 // It accepts one JPEG/PNG/WebP photo, asks a vision model to read the drawn tree, and returns the bracketing text.
 // Nothing is stored; photos are forwarded to the model provider and discarded.
+// Optionally the photo features are for subscribers only (accounts.js).
+import { paid, accounts, webhook, signin, providers, userOf, standing } from './accounts.js';
 
 const MAX_B64 = 4_000_000;                       // ~3 MB of image after base64
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -54,19 +56,31 @@ reply:
 
 export default {
   async fetch(req, env) {
+    const path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
+    // PayPal calls this itself, so it has no Origin to check: its signature is checked instead
+    if (path === '/paypal-webhook' && req.method === 'POST' && env.DB) {
+      try { return await webhook(req, env); } catch (e) { console.log(e.message); return new Response('Try again', { status: 500 }); }
+    }
+    // signing in: the browser goes to these as pages, so again there is no Origin
+    if ((path === '/auth/start' || path === '/auth/callback') && req.method === 'GET' && paid(env)) {
+      if (env.LIMITER && !(await env.LIMITER.limit({ key: 'signin ' + (req.headers.get('CF-Connecting-IP') || 'anon') })).success) return new Response('Too many tries. Wait a minute.', { status: 429 });
+      try { return await signin(path, req, env); } catch (e) { console.log(e.message); return Response.redirect(env.SITE_URL + '?signin=failed', 302); }
+    }
     const origin = req.headers.get('Origin') || '';
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     const ok = allowed.includes(origin);
     const cors = {
       'Access-Control-Allow-Origin': ok ? origin : 'null',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Vary': 'Origin',
     };
     const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+    // what the site needs to know: whether to offer signing in at all
+    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, price: env.PRICE_TEXT || '', providers: providers(env) } : { paid: false });
+    if (req.method !== 'POST' && !(path === '/me' && req.method === 'GET')) return json({ error: 'POST only' }, 405);
     if (!ok) return json({ error: 'Not allowed from this site' }, 403);
 
     // per-visitor rate limit (see the [[unsafe.bindings]] / ratelimits block in wrangler.toml)
@@ -74,6 +88,18 @@ export default {
       const ip = req.headers.get('CF-Connecting-IP') || 'anon';
       const { success } = await env.LIMITER.limit({ key: ip });
       if (!success) return json({ error: 'Too many photos just now. Wait a minute and try again.' }, 429);
+    }
+
+    let user = null;
+    if (path !== '/') {
+      if (!paid(env)) return json({ error: 'Not found' }, 404);
+      try { return await accounts(path, req, env, json); }
+      catch (e) { console.log(e.message); return json({ error: 'Something went wrong. Try again in a moment.' }, 502); }
+    }
+    if (paid(env)) {
+      user = await userOf(req, env);
+      if (!user) return json({ error: 'Reading photos is for subscribers. Please sign in.', code: 'signin' }, 401);
+      if (!(await standing(env, user)).subscribed) return json({ error: 'Reading photos needs a subscription.', code: 'subscribe' }, 402);
     }
 
     let body;
