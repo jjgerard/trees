@@ -20,8 +20,14 @@ After changing `worker.js` run `wrangler deploy` again. Until you do, the tree p
 
 ## Accounts and subscriptions (optional)
 
-Turns the three photo features (photo to tree, photo to gloss, pictures in an assignment import) into subscriber features.
-Drawing, glosses and marking stay free with no account. Nothing changes until `REQUIRE_SUBSCRIPTION` is `"true"`, so do
+Turns the three photo features (photo to tree, photo to gloss, pictures in an assignment import) into licensed features.
+There are two plans. An **instructor licence**: their students use it free, through a class link shown in the instructor's
+Account window. An **individual subscription**, meant for researchers: that one person only. (Nothing can tell a
+researcher from a student, so the difference rests on the price and the wording.) Until someone has one of these, or a
+class link, the photo buttons are hidden from them.
+Drawing, glosses and marking stay free with no account. A licence covers `CLASS_SEATS` students, and each account can
+read `DAILY_PHOTOS` photos a day: between them that is the most one licence can cost you, so set the price with it in mind.
+Nothing changes until `REQUIRE_SUBSCRIPTION` is `"true"`, so do
 all of this first and switch on last. Run the commands from this folder. **Secrets go in with `wrangler secret put`, never into a file or a chat.**
 
 **1. Database**
@@ -54,17 +60,22 @@ wrangler secret put PAYPAL_CLIENT_ID
 wrangler secret put PAYPAL_SECRET
 ```
 
-Make the plan (price, currency, `MONTH` or `YEAR`), with the same ID and secret in your terminal's environment, and copy what it prints into `wrangler.toml`:
+Make each plan (`instructor` or `individual`, price, currency, `MONTH` or `YEAR`), with the same ID and secret in your terminal's
+environment, and copy the line each prints into `wrangler.toml`. A plan you leave empty is not offered.
 
 ```bash
-PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox 3.00 GBP MONTH
+PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox instructor 60.00 GBP YEAR
+```
+
+```bash
+PAYPAL_CLIENT_ID=... PAYPAL_SECRET=... node make-plan.mjs sandbox individual 25.00 GBP YEAR
 ```
 
 In the app's settings add a webhook to `WORKER/paypal-webhook` for all *Billing subscription* events and *Payment sale completed*; put its ID in `PAYPAL_WEBHOOK_ID`.
 
-**4. Switch on:** set `PRICE_TEXT`, set `REQUIRE_SUBSCRIPTION = "true"`, then `wrangler deploy`. Test with a sandbox buyer account.
+**4. Switch on:** set `PRICE_INSTRUCTOR` and `PRICE_INDIVIDUAL`, set `REQUIRE_SUBSCRIPTION = "true"`, then `wrangler deploy`. Test with a sandbox buyer account.
 To go live: repeat step 3 with the *Live* app, set `PAYPAL_ENV = "live"`, and deploy again.
 
-**Free access** for yourself or testers: `wrangler secret put FREE_ACCOUNTS`, a comma-separated list of account IDs (shown in the Account window) or of email addresses proven by Google or an emailed code.
+**Free instructor licences** for yourself or testers (their students are covered too): `wrangler secret put FREE_ACCOUNTS`, a comma-separated list of account IDs (shown in the Account window) or of email addresses proven by Google or an emailed code.
 
 PayPal does not act as the seller, so VAT and other sales tax are yours to sort out. Refunds are made in PayPal; cancel the subscription there too.

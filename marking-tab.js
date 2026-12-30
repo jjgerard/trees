@@ -283,6 +283,7 @@ function importText(text, count) {
 
 async function readPictures(pictures, count) {
   if (!TS.PHOTO_ENDPOINT) { count.notes.push('Pictures cannot be read here.'); return; }
+  if (TS.account && !TS.account.check()) { count.notes.push('Pictures are read with a subscription, so these were not.'); return; }
   if (!confirm(`${pictures.length} picture${pictures.length > 1 ? 's' : ''} will be sent to an AI reader (Claude, from Anthropic) to be turned into trees. ` +
     'Do not send anything with student names or private material. Send them?')) return;
   for (const [i, p] of pictures.entries()) {

@@ -480,6 +480,7 @@ $('g-redo').addEventListener('click', redo);
 let photoBusy = false;
 async function readPhoto(file) {
   if (photoBusy || !file || !/^image\//.test(file.type)) return;
+  if (window.TreeStudio.account && !window.TreeStudio.account.check()) return;
   photoBusy = true;
   const btn = $('g-photo'), was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading…';
   try {

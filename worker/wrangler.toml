@@ -9,12 +9,16 @@ MODEL = "claude-sonnet-5-5"
 # --- paid photo features (see README.md). Off until this is "true" and the D1 block below is filled in.
 REQUIRE_SUBSCRIPTION = "false"
 SITE_URL = "https://jjgerard.github.io/trees/"
-PRICE_TEXT = ""                     # shown to people, e.g. "£3 a month"
+PRICE_INSTRUCTOR = ""               # as shown to people, e.g. "£60 a year"
+PRICE_INDIVIDUAL = ""               # the researchers' plan, e.g. "£25 a year"
+CLASS_SEATS = "100"                 # students per instructor
+DAILY_PHOTOS = "30"                 # per person
 MS_CLIENT_ID = ""                   # from the Microsoft Entra app registration
 GOOGLE_CLIENT_ID = ""               # from the Google Cloud OAuth client
 MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
 PAYPAL_ENV = "sandbox"              # "live" once tested
-PAYPAL_PLAN_ID = ""                 # printed by make-plan.mjs
+PAYPAL_PLAN_INSTRUCTOR = ""         # printed by make-plan.mjs; a plan left empty is not offered
+PAYPAL_PLAN_INDIVIDUAL = ""
 PAYPAL_WEBHOOK_ID = ""
 # secrets, set with `wrangler secret put`, never written here: MS_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, PAYPAL_CLIENT_ID, PAYPAL_SECRET, FREE_ACCOUNTS
 

@@ -891,6 +891,7 @@ async function photoToJpeg(file) {                 // shrink to <=1600px so uplo
 let photoBusy = false;
 async function readPhoto(file) {
   if (photoBusy || !file || !/^image\//.test(file.type)) return;
+  if (window.TreeStudio.account && !window.TreeStudio.account.check()) return;
   photoBusy = true;
   const btns = [$('btn-photo'), $('btn-photo-top')], was = btns.map(b => b.textContent); btns.forEach(b => { b.disabled = true; b.textContent = 'Reading…'; });
   try {

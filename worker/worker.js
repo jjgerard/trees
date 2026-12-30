@@ -3,7 +3,7 @@
 // It accepts one JPEG/PNG/WebP photo, asks a vision model to read the drawn tree, and returns the bracketing text.
 // Nothing is stored; photos are forwarded to the model provider and discarded.
 // Optionally the photo features are for subscribers only (accounts.js).
-import { paid, accounts, webhook, signin, providers, userOf, standing } from './accounts.js';
+import { paid, accounts, webhook, signin, providers, userOf, standing, allowPhoto, plans } from './accounts.js';
 
 const MAX_B64 = 4_000_000;                       // ~3 MB of image after base64
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -79,7 +79,7 @@ export default {
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     // what the site needs to know: whether to offer signing in at all
-    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, price: env.PRICE_TEXT || '', providers: providers(env) } : { paid: false });
+    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, plans: plans(env), providers: providers(env) } : { paid: false });
     if (req.method !== 'POST' && !(path === '/me' && req.method === 'GET')) return json({ error: 'POST only' }, 405);
     if (!ok) return json({ error: 'Not allowed from this site' }, 403);
 
@@ -98,8 +98,8 @@ export default {
     }
     if (paid(env)) {
       user = await userOf(req, env);
-      if (!user) return json({ error: 'Reading photos is for subscribers. Please sign in.', code: 'signin' }, 401);
-      if (!(await standing(env, user)).subscribed) return json({ error: 'Reading photos needs a subscription.', code: 'subscribe' }, 402);
+      if (!user) return json({ error: 'Reading photos needs a subscription or a class link. Please sign in.', code: 'signin' }, 401);
+      if (!(await standing(env, user)).subscribed) return json({ error: 'Reading photos needs a subscription, or your instructor’s class link.', code: 'subscribe' }, 402);
     }
 
     let body;
@@ -109,6 +109,7 @@ export default {
     if (typeof image !== 'string' || !TYPES.includes(media_type)) return json({ error: 'Send a JPEG, PNG or WebP image' }, 400);
     if (image.length > MAX_B64) return json({ error: 'That photo is too large' }, 413);
     if (!/^[A-Za-z0-9+/=]+$/.test(image)) return json({ error: 'Bad image data' }, 400);
+    if (user && !await allowPhoto(env, user)) return json({ error: 'You have reached today’s limit for photos. It resets at midnight UTC.' }, 429);
 
     let r;
     try {

@@ -19,15 +19,49 @@ export async function userOf(req, env) {
   return one(env, 'SELECT u.id, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha(token), Date.now());
 }
 
-// -> { subscribed, free, renews, until, subscription }
-export async function standing(env, user) {
+// Two plans. An instructor's licence also lets in the students who use the instructor's link, for as long as it lasts;
+// an individual plan (meant for researchers) is for that one person. A place on the free list counts as an instructor's.
+const planIds = env => ({ instructor: env.PAYPAL_PLAN_INSTRUCTOR, individual: env.PAYPAL_PLAN_INDIVIDUAL });
+export const plans = env => Object.entries(planIds(env)).filter(([, id]) => id).map(([kind]) => ({
+  kind, price: (kind === 'instructor' ? env.PRICE_INSTRUCTOR : env.PRICE_INDIVIDUAL) || '' }));
+// -> { subscribed (may read photos), plan (their own: 'instructor', 'individual' or null), free, renews, until, subscription, teacher }
+async function licence(env, user) {
   // people let in without paying: listed by account id (shown in their account window), or by an email the provider vouches for
   const list = (env.FREE_ACCOUNTS || '').toLowerCase().split(/[\s,]+/);
   const free = list.includes(user.id) || (!!user.verified && list.includes(user.email));
-  const subs = await all(env, 'SELECT id, status, paid_until FROM subscriptions WHERE user_id = ?', user.id);
+  const subs = await all(env, 'SELECT id, plan, status, paid_until FROM subscriptions WHERE user_id = ?', user.id);
   // paying now, or cancelled with time already paid for still to run
-  const live = subs.find(s => s.status === 'ACTIVE') || subs.find(s => s.status === 'CANCELLED' && s.paid_until > Date.now());
-  return { subscribed: free || !!live, free, renews: live?.status === 'ACTIVE', until: live?.paid_until || null, subscription: live?.id || null };
+  const running = subs.filter(s => s.status === 'ACTIVE' || (s.status === 'CANCELLED' && s.paid_until > Date.now()));
+  running.sort((a, b) => (b.plan === 'instructor') - (a.plan === 'instructor') || (b.status === 'ACTIVE') - (a.status === 'ACTIVE'));
+  const live = running[0];
+  return { plan: free ? 'instructor' : live?.plan || null, free, renews: running.some(s => s.status === 'ACTIVE'), until: live?.paid_until || null, subscription: live?.id || null };
+}
+
+export async function standing(env, user) {
+  const own = await licence(env, user);
+  let teacher = null;
+  if (!own.plan) {
+    const t = await one(env, 'SELECT u.id, u.email, u.verified FROM members m JOIN users u ON u.id = m.owner_id WHERE m.user_id = ?', user.id);
+    if (t && (await licence(env, t)).plan === 'instructor') teacher = t.email;
+  }
+  return { ...own, subscribed: !!own.plan || !!teacher, teacher };
+}
+
+const seats = env => Number(env.CLASS_SEATS) || 100;
+const inviteCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+async function classOf(env, user) {
+  await run(env, 'INSERT OR IGNORE INTO classes (owner_id, code) VALUES (?, ?)', user.id, inviteCode());
+  const { code } = await one(env, 'SELECT code FROM classes WHERE owner_id = ?', user.id);
+  const { n } = await one(env, 'SELECT COUNT(*) AS n FROM members WHERE owner_id = ?', user.id);
+  return { code, students: n, seats: seats(env) };
+}
+
+// Counts a photo against today's allowance. -> false once it is used up.
+export async function allowPhoto(env, user) {
+  const day = new Date().toISOString().slice(0, 10);
+  await run(env, 'DELETE FROM usage WHERE day < ?', day);
+  await run(env, 'INSERT INTO usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1', user.id, day);
+  return (await one(env, 'SELECT count FROM usage WHERE user_id = ? AND day = ?', user.id, day)).count <= (Number(env.DAILY_PHOTOS) || 30);
 }
 
 // ---------------------------------------------------------------- signing in
@@ -129,13 +163,14 @@ async function paypal(env, path, body, method = body ? 'POST' : 'GET') {
 // Ask PayPal where a subscription stands and write that down.
 async function refresh(env, id) {
   const s = await paypal(env, '/v1/billing/subscriptions/' + encodeURIComponent(id));
-  if (s.plan_id !== env.PAYPAL_PLAN_ID || !s.custom_id) return;
+  const plan = Object.entries(planIds(env)).find(([, planId]) => planId && planId === s.plan_id)?.[0];
+  if (!plan || !s.custom_id) return;
   if (!await one(env, 'SELECT id FROM users WHERE id = ?', s.custom_id)) return;
   const until = Date.parse(s.billing_info?.next_billing_time) || 0;          // PayPal drops this once cancelled: keep what we had
-  await run(env, `INSERT INTO subscriptions (id, user_id, status, paid_until, updated) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT (id) DO UPDATE SET status = excluded.status, updated = excluded.updated,
+  await run(env, `INSERT INTO subscriptions (id, user_id, plan, status, paid_until, updated) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET plan = excluded.plan, status = excluded.status, updated = excluded.updated,
       paid_until = CASE WHEN excluded.paid_until > 0 THEN excluded.paid_until ELSE subscriptions.paid_until END`,
-    s.id, s.custom_id, s.status, until, Date.now());
+    s.id, s.custom_id, plan, s.status, until, Date.now());
 }
 
 export async function webhook(req, env) {
@@ -217,23 +252,45 @@ export async function accounts(path, req, env, json) {
       for (const s of await all(env, "SELECT id FROM subscriptions WHERE user_id = ? AND status IN ('APPROVAL_PENDING', 'APPROVED') ORDER BY updated DESC LIMIT 3", user.id)) await refresh(env, s.id);
       now = await standing(env, user);
     }
-    return json({ email: user.email, id: user.id, ...now });
+    return json({ email: user.email, id: user.id, ...now, class: now.plan === 'instructor' ? await classOf(env, user) : null });
   }
 
   if (path === '/checkout' && req.method === 'POST') {
-    if ((await standing(env, user)).renews) return json({ error: 'You already have a subscription.' }, 409);
+    const planId = planIds(env)[body.plan];
+    if (!planId) return json({ error: 'Choose a plan.' }, 400);
+    // one at a time, so that nobody is charged twice without meaning to
+    if ((await licence(env, user)).renews) return json({ error: 'You already have a subscription. Cancel it before choosing another.' }, 409);
     const s = await paypal(env, '/v1/billing/subscriptions', {
-      plan_id: env.PAYPAL_PLAN_ID, custom_id: user.id,
+      plan_id: planId, custom_id: user.id,
       application_context: { brand_name: 'Tree studio', user_action: 'SUBSCRIBE_NOW', shipping_preference: 'NO_SHIPPING',
         return_url: env.SITE_URL + '?paid=1', cancel_url: env.SITE_URL + '?paid=0' },
     });
     const url = s.links?.find(l => l.rel === 'approve')?.href;
     if (!url) throw new Error('PayPal gave no approval link');
-    await run(env, "INSERT OR IGNORE INTO subscriptions (id, user_id, status, updated) VALUES (?, ?, 'APPROVAL_PENDING', ?)", s.id, user.id, Date.now());
+    await run(env, "INSERT OR IGNORE INTO subscriptions (id, user_id, plan, status, updated) VALUES (?, ?, ?, 'APPROVAL_PENDING', ?)", s.id, user.id, body.plan, Date.now());
     return json({ url });
   }
 
   if (path === '/cancel' && req.method === 'POST') { await cancel(env, user); return json({ ok: true, ...await standing(env, user) }); }
+
+  if (path === '/join' && req.method === 'POST') {
+    const c = await one(env, 'SELECT owner_id FROM classes WHERE code = ?', String(body.code || '').trim().toLowerCase());
+    const teacher = c && await one(env, 'SELECT id, email, verified FROM users WHERE id = ?', c.owner_id);
+    if (!teacher) return json({ error: 'That class link or code is not recognised. Ask your instructor for the current one.' }, 404);
+    if (teacher.id === user.id) return json({ error: 'This is your own class link: send it to your students.' }, 400);
+    if ((await licence(env, teacher)).plan !== 'instructor') return json({ error: 'That licence has ended. Ask your instructor.' }, 403);
+    const { n } = await one(env, 'SELECT COUNT(*) AS n FROM members WHERE owner_id = ? AND user_id <> ?', teacher.id, user.id);
+    if (n >= seats(env)) return json({ error: 'That class is full. Ask your instructor.' }, 403);
+    await run(env, 'INSERT OR REPLACE INTO members (user_id, owner_id, joined) VALUES (?, ?, ?)', user.id, teacher.id, Date.now());
+    return json({ ok: true, teacher: teacher.email });
+  }
+
+  // a new link (the old one stops working for newcomers), or the end of a course: everyone out as well
+  if (path === '/class/reset' && req.method === 'POST') {
+    if (body.remove) await run(env, 'DELETE FROM members WHERE owner_id = ?', user.id);
+    await run(env, 'DELETE FROM classes WHERE owner_id = ?', user.id);
+    return json({ ok: true });
+  }
 
   if (path === '/signout' && req.method === 'POST') {
     await run(env, 'DELETE FROM sessions WHERE hash = ?', await sha(req.headers.get('Authorization').slice(7)));
@@ -243,7 +300,8 @@ export async function accounts(path, req, env, json) {
   if (path === '/delete' && req.method === 'POST') {
     await cancel(env, user);                                 // never leave someone paying for an account that is gone
     await run(env, 'DELETE FROM codes WHERE email = ?', user.email);
-    for (const t of ['sessions', 'subscriptions', 'logins']) await run(env, `DELETE FROM ${t} WHERE user_id = ?`, user.id);
+    for (const t of ['sessions', 'subscriptions', 'logins', 'members', 'usage']) await run(env, `DELETE FROM ${t} WHERE user_id = ?`, user.id);
+    for (const t of ['members', 'classes']) await run(env, `DELETE FROM ${t} WHERE owner_id = ?`, user.id);
     await run(env, 'DELETE FROM users WHERE id = ?', user.id);
     return json({ ok: true });
   }

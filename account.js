@@ -2,6 +2,10 @@
 // accounts are switched on, so until then the site is as it was: no button, nothing extra sent.
 const TS = window.TreeStudio, API = TS.PHOTO_ENDPOINT, TOKEN = 'trees-studio-session', VERIFIER = 'trees-studio-signin';
 const NAMES = { microsoft: 'Microsoft', google: 'Google' };
+const PLANS = {
+  instructor: ['Buy an instructor licence', 'For teaching: you, and your students free of charge.'],
+  individual: ['Subscribe as an individual', 'For researchers: just you. Students should ask their instructor instead.'],
+};
 let config = null, me = null, token = null;
 try { token = localStorage.getItem(TOKEN); } catch (e) { /* storage blocked */ }
 
@@ -23,10 +27,26 @@ async function call(path, body) {
   return d;
 }
 
+// a class link someone followed, held until they have signed in
+const JOIN = 'trees-studio-join';
+const held = () => { try { return localStorage.getItem(JOIN); } catch (e) { return null; } };
+const hold = c => { try { c ? localStorage.setItem(JOIN, c) : localStorage.removeItem(JOIN); } catch (e) { /* storage blocked */ } };
+async function join(code) {
+  const d = await call('/join', { code });
+  hold(null);
+  await refresh();
+  return `You have joined ${d.teacher || 'your instructor'}’s class. The photo features are ready.`;
+}
+
 async function refresh() {
   me = null;
   if (token) { try { me = await call('/me'); } catch (e) { /* signed out, or the service is away */ } }
+  show();
+}
+// only a licence holder or their student sees the photo buttons
+function show() {
   button.textContent = me ? 'Account' : 'Sign in';
+  document.body.classList.toggle('no-photo', !me?.subscribed);
 }
 
 // ---------------------------------------------------------------- the account window
@@ -45,7 +65,8 @@ function draw(note = '') {
     return b;
   };
   if (!me) {
-    el('p', {}, dialog, 'Turning a photo into a tree or a gloss is for subscribers. Drawing, glosses and marking need no account.');
+    el('p', {}, dialog, held() ? 'Sign in to join your instructor’s class. It is free for students.'
+      : 'Turning a photo into a tree or a gloss comes with a subscription, for instructors (free for their students) or researchers. Drawing, glosses and marking need no account.');
     const r = row();
     for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
     if (config.providers.includes('email')) emailForm(config.providers.length > 1);
@@ -53,18 +74,26 @@ function draw(note = '') {
   } else {
     el('p', {}, dialog, me.email || 'Signed in');
     const date = me.until ? new Date(me.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    if (me.free) el('p', {}, dialog, 'The photo features are included for this account.');
+    if (me.teacher) el('p', {}, dialog, `The photo features are included through ${me.teacher}’s licence. You pay nothing.`);
+    else if (me.free) el('p', {}, dialog, 'You have an instructor licence, free of charge.');
     else if (me.renews) {
-      el('p', {}, dialog, 'You are subscribed.' + (date ? ` It renews on ${date}.` : ''));
+      el('p', {}, dialog, `You have ${me.plan === 'instructor' ? 'an instructor licence' : 'an individual subscription'}.` + (date ? ` It renews on ${date}.` : ''));
       act(row(), 'Cancel subscription', async () => {
-        if (!confirm('Cancel your subscription? PayPal takes no more payments, and the photo features last until what you have paid for runs out.')) return draw();
+        if (!confirm(`Cancel? PayPal takes no more payments, and ${me.plan === 'instructor' ? 'you and your students keep' : 'you keep'} the photo features until what you have paid for runs out.`)) return draw();
         await call('/cancel', {}); await refresh(); draw('Your subscription is cancelled.');
       });
     } else {
-      el('p', {}, dialog, me.subscribed ? `Cancelled. The photo features work until ${date}.` : 'No subscription yet.');
-      act(row(), 'Subscribe with PayPal' + (config.price ? ': ' + config.price : ''), async () => { location.href = (await call('/checkout', {})).url; }, 'strong');
+      el('p', {}, dialog, me.plan ? `Cancelled. ${me.plan === 'instructor' ? 'You and your students have' : 'You have'} the photo features until ${date}.`
+        : 'No subscription yet. Students: use your instructor’s link, or enter the code from it.');
+      if (!me.plan) codeForm();
+      for (const { kind, price } of config.plans) {
+        const [name, about] = PLANS[kind];
+        el('p', {}, dialog, about);
+        act(row(), name + (price ? ': ' + price : ''), async () => { location.href = (await call('/checkout', { plan: kind })).url; }, 'strong');
+      }
       el('p', { className: 'muted' }, dialog, 'PayPal takes payment until you cancel, which you can do here at any time.');
     }
+    if (me.class) classPanel(me.class, act, row);
     const r = row();
     act(r, 'Sign out', async () => { await call('/signout', {}).catch(() => {}); keep(null); await refresh(); dialog.close(); });
     act(r, 'Delete my account', async () => {
@@ -77,6 +106,34 @@ function draw(note = '') {
   el('a', { href: 'privacy.html', target: '_blank' }, foot, 'What is stored');
   act(row(), 'Close', async () => dialog.close());
 }
+function codeForm() {
+  const form = el('form', { id: 'account-join' }, dialog);
+  const input = el('input', { type: 'text', autocomplete: 'off', required: true, maxLength: 20 }, el('label', { className: 'f' }, form, 'Class code'));
+  el('button', { type: 'submit' }, el('div', { className: 'btns' }, form), 'Join class');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    try { draw(await join(input.value)); } catch (err) { draw(err.message); }
+  };
+}
+// what an instructor sends their students
+function classPanel(c, act, row) {
+  const link = `${location.origin}${location.pathname}?join=${c.code}`;
+  el('h3', {}, dialog, 'Your students');
+  el('p', {}, dialog, `Send them this link. They sign in and pay nothing. ${c.students} of ${c.seats} places used.`);
+  const box = el('input', { type: 'text', id: 'account-link', readOnly: true, value: link }, dialog);
+  box.onfocus = () => box.select();
+  const r = row();
+  act(r, 'Copy link', async () => { await navigator.clipboard.writeText(link).catch(() => { box.focus(); document.execCommand('copy'); }); draw('Link copied.'); });
+  act(r, 'New link', async () => {
+    if (!confirm('Make a new link? The old one stops letting new people in. Students already in your class stay.')) return draw();
+    await call('/class/reset', {}); await refresh(); draw('New link made.');
+  });
+  act(r, 'Remove all students', async () => {
+    if (!confirm('Remove every student from your class, for example at the end of a course? They will need a new link to get back in.')) return draw();
+    await call('/class/reset', { remove: true }); await refresh(); draw('Your class is empty, with a new link.');
+  });
+}
+
 function open(note) { draw(note); if (!dialog.open) dialog.showModal(); }
 
 async function signIn(provider) {
@@ -104,7 +161,7 @@ function emailForm(others, email = '', note = '') {
     go.disabled = true;
     try {
       if (!sent) { await call('/auth/code', { email: input.value }); emailForm(others, input.value.trim()); }
-      else { keep((await call('/auth/verify', { email, code: input.value })).token); await refresh(); draw(); }
+      else { keep((await call('/auth/verify', { email, code: input.value })).token); await refresh(); draw(); await joinHeld(); }
     } catch (err) {
       go.disabled = false;
       form.querySelector('.account-note')?.remove();
@@ -116,8 +173,9 @@ function emailForm(others, email = '', note = '') {
 
 // ---------------------------------------------------------------- coming back from a provider or from PayPal
 async function returned() {
-  const q = new URLSearchParams(location.search), code = q.get('signin'), paidBack = q.get('paid');
-  if (code === null && paidBack === null) return;
+  const q = new URLSearchParams(location.search), code = q.get('signin'), paidBack = q.get('paid'), invite = q.get('join');
+  if (invite) hold(invite);
+  if (code === null && paidBack === null && invite === null) return;
   history.replaceState(null, '', location.pathname + location.hash);       // neither belongs in the address bar or history
   if (code !== null) {
     let problem = 'That sign-in did not finish. Try again.';
@@ -128,6 +186,9 @@ async function returned() {
     sessionStorage.removeItem(VERIFIER);
     await refresh();
     open(problem);
+  } else if (invite !== null) {
+    await refresh();
+    if (!me) open();                                     // joined once they have signed in: see joinHeld()
   } else {
     await refresh();
     open(paidBack !== '1' ? 'No payment was taken.' : me?.subscribed ? 'Thank you. The photo features are ready.'
@@ -136,12 +197,13 @@ async function returned() {
 }
 
 async function start() {
-  if (!API) return;
+  const everyone = () => document.body.classList.remove('no-photo');       // no accounts: the buttons are for all
+  if (!API) return everyone();
   try {
     const r = await fetch(API + '/config');
     config = r.ok ? await r.json() : null;
   } catch (e) { config = null; }
-  if (!config?.paid) return;
+  if (!config?.paid) return everyone();
   dialog = el('dialog', { id: 'dlg-account' }, document.body);
   button = el('button', { className: 'tool', id: 'btn-account' }, null, 'Sign in');
   // beside Help; on a phone the first row is full, so it goes on the second
@@ -151,17 +213,24 @@ async function start() {
   place();
   button.onclick = async () => { await refresh(); open(); };
   TS.account = {
+    // false, with the way in shown, for a pasted or dropped picture from someone without access
+    check: () => { if (me?.subscribed) return true; TS.account.refused(token ? 402 : 401); return false; },
     // added to photo requests
     headers: () => (token ? { Authorization: 'Bearer ' + token } : {}),
     // a photo request was turned away: show why, and the way in
     refused: status => {
       if (status !== 401 && status !== 402) return false;
-      if (status === 401) { keep(null); me = null; button.textContent = 'Sign in'; }
-      refresh().then(() => open(status === 402 ? 'Reading photos needs a subscription.' : 'Sign in to read photos.'));
+      if (status === 401) { keep(null); me = null; show(); }
+      refresh().then(() => open(status === 402 ? 'Reading photos needs a subscription, or your instructor’s class link.' : 'Sign in to read photos.'));
       return true;
     },
   };
   await returned();
   if (!me) await refresh();
+  await joinHeld();
+}
+async function joinHeld() {
+  if (!me || !held()) return;
+  try { open(await join(held())); } catch (e) { hold(null); open(e.message); }
 }
 start();

@@ -20,7 +20,7 @@ const jwt = claims => 'x.' + Buffer.from(JSON.stringify(claims)).toString('base6
 const hash = async s => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).toString('hex');
 function setup(extra = {}) {
   const paypal = { subs: new Map(), signature: 'SUCCESS', cancelled: [] }, idp = { claims: {} };
-  const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_ID: 'P-1',
+  const env = { ALLOWED_ORIGINS: SITE, SITE_URL: SITE + '/', REQUIRE_SUBSCRIPTION: 'true', DB: d1(), PAYPAL_PLAN_INSTRUCTOR: 'P-1', PAYPAL_PLAN_INDIVIDUAL: 'P-2',
     GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's', MS_CLIENT_ID: 'm', MS_CLIENT_SECRET: 's', FREE_ACCOUNTS: 'free@uni.example', ...extra };
   globalThis.fetch = async (url, o = {}) => {
     const reply = (x, status = 200) => new Response(JSON.stringify(x), { status });
@@ -72,21 +72,21 @@ test('switched on: sign in, subscribe, read a photo, cancel', async () => {
   assert.equal((await s.photo()).status, 401);
   const token = await s.signIn();
   assert.equal((await s.photo(token)).status, 402);
-  const { url } = await s.call('/checkout', { body: {}, token });
+  const { url } = await s.call('/checkout', { body: { plan: 'instructor' }, token });
   assert.match(url, /approve\/I-1/);
   assert.equal((await s.call('/me', { token })).subscribed, false);          // not approved yet
   Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE', billing_info: { next_billing_time: soon() } });
   const me = await s.call('/me', { token });                                  // no webhook needed to come back
   assert.deepEqual([me.subscribed, me.renews, me.email], [true, true, 'kim@uni.example']);
   assert.equal((await s.photo(token)).status, 200);
-  const after = await s.call('/cancel', { body: {}, token });
+  const after = await s.call('/cancel', { body: { plan: 'instructor' }, token });
   assert.deepEqual([after.subscribed, after.renews], [true, false]);          // paid time still runs
   assert.deepEqual(s.paypal.cancelled, ['I-1']);
 });
 
 test('a webhook is believed only with PayPal’s signature; a suspended subscription loses access', async () => {
   const s = setup(), token = await s.signIn();
-  await s.call('/checkout', { body: {}, token });
+  await s.call('/checkout', { body: { plan: 'instructor' }, token });
   Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE' });
   await s.webhook('I-1');
   assert.equal((await s.photo(token)).status, 200);
@@ -120,10 +120,10 @@ test('listed people get in free, but not on an email Microsoft merely repeats', 
 test('signing out and deleting an account; other sites are refused', async () => {
   const s = setup(), token = await s.signIn();
   assert.equal((await s.call('/me', { token, headers: { Origin: 'https://evil.example' } })).status, 403);
-  await s.call('/checkout', { body: {}, token });
+  await s.call('/checkout', { body: { plan: 'instructor' }, token });
   s.paypal.subs.get('I-1').status = 'ACTIVE';
   await s.call('/me', { token });
-  await s.call('/delete', { body: {}, token });
+  await s.call('/delete', { body: { plan: 'instructor' }, token });
   assert.deepEqual(s.paypal.cancelled, ['I-1']);
   assert.equal((await s.call('/me', { token })).status, 401);
 });
@@ -144,4 +144,39 @@ test('by email: offered only when sending is set up; one code a minute and five 
   const code = codeIn(mail[1]), wrong = code === '000000' ? '111111' : '000000';
   for (let i = 0; i < 5; i++) assert.equal((await enter('kim@uni.example', wrong)).status, 400);
   assert.equal((await enter('kim@uni.example', code)).status, 400);
+});
+
+test('an instructor’s licence covers the students who use their link, up to the limit, while it lasts', async () => {
+  const s = setup({ CLASS_SEATS: '1', DAILY_PHOTOS: '2' });
+  const teacher = await s.signIn({ claims: { sub: 't', email: 'free@uni.example' } });
+  const student = await s.signIn({ claims: { sub: 's1', email: 's1@uni.example' } });
+  const second = await s.signIn({ claims: { sub: 's2', email: 's2@uni.example' } });
+  const { code, seats } = (await s.call('/me', { token: teacher })).class;
+  assert.equal(seats, 1);
+  assert.equal((await s.photo(student)).status, 402);
+  assert.equal((await s.call('/join', { token: student, body: { code: 'nonsense' } })).status, 404);
+  assert.equal((await s.call('/join', { token: student, body: { code: code.toUpperCase() } })).status, 200);
+  const me = await s.call('/me', { token: student });
+  assert.deepEqual([me.subscribed, me.plan, me.teacher, me.class], [true, null, 'free@uni.example', null]);
+  assert.equal((await s.call('/join', { token: second, body: { code } })).status, 403);          // full
+  for (const want of [200, 200, 429]) assert.equal((await s.photo(student)).status, want);       // daily limit
+  s.env.FREE_ACCOUNTS = '';                                                                       // the licence ends
+  assert.equal((await s.photo(student)).status, 402);
+  s.env.FREE_ACCOUNTS = 'free@uni.example';
+  await s.call('/class/reset', { token: teacher, body: { remove: true } });
+  assert.equal((await s.call('/me', { token: student })).subscribed, false);
+  assert.notEqual((await s.call('/me', { token: teacher })).class.code, code);
+});
+
+test('an individual subscription is for that person only', async () => {
+  const s = setup(), researcher = await s.signIn(), student = await s.signIn({ claims: { sub: 's', email: 's@uni.example' } });
+  assert.equal((await s.call('/checkout', { token: researcher, body: {} })).status, 400);
+  await s.call('/checkout', { token: researcher, body: { plan: 'individual' } });
+  assert.equal(s.paypal.subs.get('I-1').plan_id, 'P-2');
+  Object.assign(s.paypal.subs.get('I-1'), { status: 'ACTIVE', billing_info: { next_billing_time: soon() } });
+  const me = await s.call('/me', { token: researcher });
+  assert.deepEqual([me.subscribed, me.plan, me.class], [true, 'individual', null]);
+  assert.equal((await s.photo(researcher)).status, 200);
+  assert.equal((await s.photo(student)).status, 402);
+  assert.equal((await s.call('/checkout', { token: researcher, body: { plan: 'instructor' } })).status, 409);
 });
