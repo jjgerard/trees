@@ -65,6 +65,7 @@ async function visits(env, days) {
   const filter = 'filter: { siteTag: $site, date_geq: $since, date_leq: $until, requestHost_in: $hosts }';
   const query = `query ($account: string!, $site: string!, $since: Date!, $until: Date!, $hosts: [string!]) { viewer { accounts(filter: { accountTag: $account }) {
     days: ${pick}(limit: 100, ${filter}) { count sum { visits } dimensions { date } }
+    where: ${pick}(limit: 1000, ${filter}) { count sum { visits } dimensions { date countryName } }
     countries: ${pick}(limit: 10, ${filter}, orderBy: [sum_visits_DESC]) { count sum { visits } dimensions { countryName } }
   } } }`;
   const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST',
@@ -76,6 +77,7 @@ async function visits(env, days) {
   return {
     days: series(days, got.days.map(g => ({ day: g.dimensions.date, n: g.sum.visits }))),
     views: got.days.reduce((n, g) => n + g.count, 0),
+    where: got.where.map(g => ({ day: g.dimensions.date, country: g.dimensions.countryName || 'Unknown', visits: g.sum.visits, views: g.count })),
     countries: got.countries.map(g => ({ country: g.dimensions.countryName || 'Unknown', visits: g.sum.visits, views: g.count })),
   };
 }

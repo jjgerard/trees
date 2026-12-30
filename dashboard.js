@@ -23,26 +23,39 @@ function table(parent, heads, rows, none) {
   rows.forEach(r => row(r, 'td'));
 }
 
+// days or weeks (Monday to Sunday), as chosen at the top
+let by = 'day', shown = null;
+const monday = d => { const t = new Date(d); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
+const bucket = d => (by === 'week' ? monday(d) : d);
+const label = d => (by === 'week' ? 'Week of ' : '') + day(d);
+const grouped = days => {
+  const sums = new Map();
+  for (const d of days) sums.set(bucket(d.day), (sums.get(bucket(d.day)) || 0) + d.n);
+  return [...sums].map(([day, n]) => ({ day, n }));
+};
+
 // one series, so no legend: the heading names it
-function chart(parent, title, days, unit) {
+function chart(parent, what, daily, unit) {
+  const days = grouped(daily), title = `${what} per ${by}`;
   const card = el('div', { className: 'card' }, parent), max = Math.max(1, ...days.map(d => d.n));
   el('h3', {}, card, title);
-  const summary = `${num(total(days))} ${unit} in ${days.length} days; busiest day ${num(Math.max(0, ...days.map(d => d.n)))}`;
+  const summary = `${num(total(days))} ${unit} in ${daily.length} days; busiest ${by} ${num(Math.max(0, ...days.map(d => d.n)))}`
+    + (by === 'week' ? '. The first and last weeks may be part weeks' : '');
   const readout = el('p', { className: 'readout' }, card, summary);
   const bars = el('div', { className: 'chart' }, card);
   bars.setAttribute('role', 'img');
   bars.setAttribute('aria-label', `${title}: ${summary}`);
   for (const d of days) {
-    const col = el('div', { tabIndex: 0, title: `${day(d.day)}: ${num(d.n)}` }, bars);
+    const col = el('div', { tabIndex: 0, title: `${label(d.day)}: ${num(d.n)}` }, bars);
     el('i', {}, col).style.height = d.n ? `max(2px, ${100 * d.n / max}%)` : '0';
-    col.onmouseenter = col.onfocus = () => { readout.textContent = `${day(d.day)}: ${num(d.n)} ${unit}`; };
+    col.onmouseenter = col.onfocus = () => { readout.textContent = `${label(d.day)}: ${num(d.n)} ${unit}`; };
     col.onmouseleave = col.onblur = () => { readout.textContent = summary; };
   }
   const axis = el('div', { className: 'axis' }, card);
   el('span', {}, axis, day(days[0].day)); el('span', {}, axis, day(days.at(-1).day));
   const more = el('details', {}, card);
   el('summary', {}, more, 'Show as a table');
-  table(more, ['Day', '#' + unit[0].toUpperCase() + unit.slice(1)], days.map(d => [day(d.day), d.n]));
+  table(more, [by === 'week' ? 'Week from' : 'Day', '#' + unit[0].toUpperCase() + unit.slice(1)], days.map(d => [day(d.day), d.n]));
 }
 
 function section(title, part, fill) {
@@ -53,9 +66,29 @@ function section(title, part, fill) {
 }
 const card = title => { const c = el('div', { className: 'card' }, board); el('h3', {}, c, title); return c; };
 
-function draw({ made, photos, people, online, visits }) {
+// newest first, and within a day or week the country with most visits first
+function whereWhen(rows) {
+  const sums = new Map();
+  for (const r of rows) {
+    const key = bucket(r.day) + ' ' + r.country, s = sums.get(key) || { when: bucket(r.day), country: r.country, visits: 0, views: 0 };
+    s.visits += r.visits; s.views += r.views; sums.set(key, s);
+  }
+  return [...sums.values()].sort((a, b) => b.when.localeCompare(a.when) || b.visits - a.visits).map(s => [label(s.when), s.country, s.visits, s.views]);
+}
+
+function draw(data) {
+  shown = data;
+  const { made, photos, people, online, visits } = data;
   board.textContent = '';
   status.textContent = `The last 30 days (UTC), as at ${new Date(made).toLocaleString('en-GB')}.`;
+
+  const choice = el('div', { className: 'choice' }, board);
+  choice.setAttribute('role', 'group');
+  choice.setAttribute('aria-label', 'Show figures by');
+  for (const [key, text] of [['day', 'By day'], ['week', 'By week']]) {
+    const b = el('button', { type: 'button', onclick: () => { by = key; draw(shown); choice.isConnected || board.querySelector('[aria-pressed="true"]').focus(); } }, choice, text);
+    b.setAttribute('aria-pressed', String(by === key));
+  }
 
   const tiles = el('div', { className: 'tiles' }, board);
   const tile = (label, value) => { const t = el('div', { className: 'card tile' }, tiles); el('span', { className: 'muted' }, t, label); el('b', {}, t, value === undefined ? '–' : num(value)); };
@@ -66,13 +99,14 @@ function draw({ made, photos, people, online, visits }) {
   tile('Online course places', online.courses?.reduce((n, c) => n + c.students, 0));
 
   section('Site visits', visits, () => {
-    chart(board, 'Visits per day', visits.days, 'visits');
+    chart(board, 'Visits', visits.days, 'visits');
     const c = card(`Top countries (${num(visits.views)} page views in all)`);
     table(c, ['Country', '#Visits', '#Page views'], visits.countries.map(x => [x.country, x.visits, x.views]), 'No visits yet.');
+    if (visits.where) table(card(`Countries by ${by}`), [by === 'week' ? 'Week' : 'Day', 'Country', '#Visits', '#Page views'], whereWhen(visits.where), 'No visits yet.');
   });
 
   section('Photo reads', photos, () => {
-    chart(board, 'Photos read per day', photos.days, 'photos');
+    chart(board, 'Photos read', photos.days, 'photos');
     const k = photos.kinds;
     el('p', { className: 'muted' }, board, `Trees ${num(k.tree || 0)} · glosses ${num(k.gloss || 0)} · IPA ${num(k.ipa || 0)} · rules ${num(k.rules || 0)}. Daily counts start from when the dashboard was switched on.`);
     table(card('Accounts that have read photos this month'), ['Account', 'Plan', '#Read', '#Monthly limit', '#Bought left'],
@@ -80,7 +114,7 @@ function draw({ made, photos, people, online, visits }) {
   });
 
   section('Classes and sign-ups', people, () => {
-    chart(board, 'New accounts per day', people.days, 'accounts');
+    chart(board, 'New accounts', people.days, 'accounts');
     table(card('Instructor licences'), ['Instructor', '#Students', '#Places', '#Photos used', '#Photo limit', 'Ends'],
       people.classes.map(c => [c.email, c.students, c.seats, c.used, c.limit, c.free ? 'Free' : c.until ? day(c.until) + ' ' + new Date(c.until).getUTCFullYear() : null]), 'No licences running.');
     table(card('Sales'), ['What', '#Number'], [

@@ -30,6 +30,8 @@
   th { font-size: 13px; color: var(--muted); font-weight: 600; }
   td.n, th.n { text-align: right; }
   details summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .choice { display: flex; gap: 6px; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); }
   button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
 </style>
 </head>
@@ -38,6 +40,6 @@
 <h1>Usage</h1>
 <p class="muted" id="status" role="status">Loading…</p>
 <main id="board"></main>
-<script src="dashboard.js?v=1"></script>
+<script src="dashboard.js?v=2"></script>
 </body>
 </html>
