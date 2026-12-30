@@ -389,3 +389,19 @@ body.mark-tab #parts [data-tile=tri], body.mark-tab #parts [data-tile=word], bod
 @media (max-width: 400px) { #bar-2 #g-examples, #bar-2 #examples { max-width: 30vw; } }
 /* the photo features stay out of sight until account.js says this visitor has them */
 body.no-photo #btn-photo-top, body.no-photo #photo-row, body.no-photo #photo-menu, body.no-photo #g-photo, body.no-photo #g-photo-note { display: none !important; }
+/* app.html?try, shown inside the front page: just the parts, the page and undo */
+body.try .brand, body.try #seg-tab, body.try #bar-2, body.try #bar .tool:not(#btn-undo, #btn-redo, #btn-newtree), body.try #left, body.try #right { display: none !important; }
+body.try #app { height: 100vh; min-height: 0; }
+body.try #main { min-height: 0; overflow: hidden; }
+body.try #parts { overflow-y: auto; min-height: 0; }
+body.try .keys-btn, body.try #parts .muted, body.try #parts .inl, body.try #p-cat { display: none; }
+@media (min-width: 600px) {              /* room for the parts beside the page, as in the studio on a computer */
+  body.try #main { flex-direction: row; }
+  body.try #parts { width: 190px; flex: none; border: 0; border-right: 1px solid var(--line); }
+  body.try #stage { order: 0; flex: 1; height: auto; min-width: 0; }
+}
+@media (max-width: 599px) {
+  body.try #stage { height: 46%; }
+  body.try #parts { flex: 1; }
+  body.try #parts .head, body.try #parts .gt { display: none; }
+}

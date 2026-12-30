@@ -4,7 +4,7 @@
 // Left empty, or if the browser sends Do Not Track, this loads nothing.
 (function () {
   var TOKEN = '32366b54719f41679aa810f7286f4313';   // a public site id, not a secret: it appears in the page source
-  if (!TOKEN || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+  if (!TOKEN || /[?&]try\b/.test(location.search) || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
   var s = document.createElement('script');
   s.defer = true;
   s.src = 'https://static.cloudflareinsights.com/beacon.min.js';

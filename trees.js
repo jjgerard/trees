@@ -1723,7 +1723,8 @@ for (const d of document.querySelectorAll('dialog')) {
 // ------------------------------------------------------------------ saving
 let saveTimer = null;
 // (always the Trees page: while the editor is borrowed that is the parked one)
-const saveNow = () => { try { localStorage.setItem(STORE, JSON.stringify({ doc: parked ? parked.doc : doc, fmt, ui })); } catch (e) { /* full or blocked */ } };
+const TRY = /[?&]try\b/.test(location.search);       // the front page's "try it" box: a sample to play with, never saved over anyone's work
+const saveNow = () => { if (TRY) return; try { localStorage.setItem(STORE, JSON.stringify({ doc: parked ? parked.doc : doc, fmt, ui })); } catch (e) { /* full or blocked */ } };
 function save() {
   if (space) { space.onSave(doc); return; }           // the borrowed page is stored by its tab, never over the Trees page
   clearTimeout(saveTimer);
@@ -1736,7 +1737,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 let pendingFit = false;
 function start() {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(STORE) || localStorage.getItem(OLD_STORE)); } catch (e) { /* ignore */ }
+  try { if (!TRY) saved = JSON.parse(localStorage.getItem(STORE) || localStorage.getItem(OLD_STORE)); } catch (e) { /* ignore */ }
   if (saved && saved.doc && (saved.doc.roots || saved.doc.root)) {
     doc = normDoc(saved.doc);
     fmt = saved.fmt || 'bracket';
@@ -1749,6 +1750,7 @@ function start() {
   pendingFit = !stage.clientWidth;                      // opened on the Glosses tab: the drawing is hidden, so fit it when it is first shown
 }
 start();
+if (TRY) { loadSource("[TP [DP [D the] [N cat]] [T' [T will]]]"); undoStack = []; refreshUI(); }
 // ------------------------------------------------------------------ hooks for the Marking tab (marking-tab.js)
 const plainTree = n => {                          // the editor's tree as plain { label, children, word, tri, ref } for marking.js
   const kids = [];

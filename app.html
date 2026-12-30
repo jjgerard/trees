@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=25">
+<link rel="stylesheet" href="trees.css?v=26">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
@@ -12,7 +12,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body class="no-photo">
-<script>if (location.hash === '#gloss') document.body.classList.add('gloss-tab');
+<script>if (/[?&]try\b/.test(location.search)) document.body.classList.add('try');
+if (location.hash === '#gloss') document.body.classList.add('gloss-tab');
 else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document.body.classList.add('mark-tab');</script>
 <div id="app">
 
@@ -520,7 +521,7 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
   <form method="dialog" class="end"><button>Got it</button></form>
 </dialog>
 
-<script src="analytics.js?v=2"></script>
+<script src="analytics.js?v=3"></script>
 <script>
   if (location.protocol === 'file:') {             // browsers will not load the checker from a file on disk
     const t = document.getElementById('tab-mark');
@@ -528,9 +529,9 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
     t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
   }
 </script>
-<script src="trees.js?v=21"></script>
+<script src="trees.js?v=22"></script>
 <script src="gloss.js?v=8"></script>
 <script type="module" src="marking-tab.js?v=8"></script>
-<script type="module" src="account.js?v=8"></script>
+<script type="module" src="account.js?v=9"></script>
 </body>
 </html>
