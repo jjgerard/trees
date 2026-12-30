@@ -66,7 +66,7 @@ function draw(note = '') {
   };
   if (!me) {
     el('p', {}, dialog, !config.paid ? 'Sign in to join or run an online class. It is free.' : held() ? 'Sign in to join your instructor’s class. It is free for students.'
-      : 'Turning a photo into a tree or a gloss is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
+      : 'Picture → tree/gloss/IPA is a paid feature, free for students whose instructor has a licence. Drawing, glosses and marking need no account.');
     if (config.paid && !config.plans.length && !config.pack) el('p', {}, dialog, 'Paid plans are not on sale yet.');
     const r = row();
     for (const p of config.providers) if (p !== 'email') act(r, 'Sign in with ' + NAMES[p], () => signIn(p), 'strong');
@@ -253,9 +253,9 @@ async function start() {
   if (!config.paid) everyone();                                             // courses only: nothing about photos changes
   dialog = el('dialog', { id: 'dlg-account' }, document.body);
   button = el('button', { className: 'tool', id: 'btn-account' }, null, 'Sign in');
-  // beside Help; on a phone the first row is full, so it goes on the second
+  // beside Help; on a phone it sits at the end of the top row, after the tabs
   const narrow = matchMedia('(max-width: 700px)');
-  const place = () => { if (narrow.matches) document.getElementById('bar-2').append(button); else document.getElementById('btn-help').before(button); };
+  const place = () => { if (narrow.matches) document.getElementById('bar-1').append(button); else document.getElementById('btn-help').before(button); };
   narrow.addEventListener('change', place);
   place();
   button.onclick = async () => { await refresh(); open(); };
@@ -270,7 +270,7 @@ async function start() {
     refused: (status, why) => {
       if (status !== 401 && status !== 402) return false;
       if (status === 401) { keep(null); me = null; show(); }
-      refresh().then(() => open(why || (status === 402 ? 'Reading photos needs a subscription, or your instructor’s class link.' : 'Sign in to read photos.')));
+      refresh().then(() => open(why || (status === 402 ? 'Picture → tree/gloss/IPA needs a subscription, or your instructor’s class link.' : 'Sign in to use picture → tree/gloss/IPA.')));
       return true;
     },
   };
