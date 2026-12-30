@@ -4,7 +4,7 @@
 //   B  a symbol, [features] to change, or ∅ (deletion)
 //   C, D  any sequence of symbols, [features], {…}, C, V, # (word edge), + (morpheme), . (syllable),
 //         (X) optional, X0 any number of X. Greek letters are variables: [αvoice].
-import { FEATURES, SEGMENTS, DIACRITICS, segment, unsegment, symbolOf, featuresOf, tidy } from './features.js?v=1';
+import { FEATURES, SEGMENTS, DIACRITICS, segment, unsegment, symbolOf, featuresOf, tidy } from './features.js';
 
 const SHORT = {
   syl: 'syllabic', cons: 'consonantal', son: 'sonorant', cont: 'continuant', 'del rel': 'delayed release', dr: 'delayed release',

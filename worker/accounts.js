@@ -1,5 +1,7 @@
 // Accounts and PayPal subscriptions for the photo features. People sign in with Microsoft, Google or a code sent by email (no passwords here);
 // PayPal is the record of who has paid, and is asked again whenever a webhook says something changed.
+import { courses, coursesOn, forget } from './courses.js';
+
 const DAY = 864e5, SIGNIN_LIFE = 10 * 60e3, CODE_LIFE = 15 * 60e3, SESSION_LIFE = 90 * DAY;
 
 // Everything here is off until REQUIRE_SUBSCRIPTION is "true", so the Worker can be deployed before it is set up.
@@ -272,6 +274,8 @@ async function cancel(env, user) {
 
 // ---------------------------------------------------------------- the routes the site calls
 export async function accounts(path, req, env, json) {
+  // with courses on and payments off, there is signing in but nothing to buy
+  if (!paid(env) && !(/^\/(auth\/|me$|signout$|delete$|courses\/)/.test(path))) return json({ error: 'Not found' }, 404);
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
 
   // Swap the one-use code for a session. Only the browser that started the sign-in has the verifier, so a link
@@ -318,6 +322,11 @@ export async function accounts(path, req, env, json) {
 
   const user = await userOf(req, env);
   if (!user) return json({ error: 'Please sign in.', code: 'signin' }, 401);
+
+  if (path.startsWith('/courses/')) {
+    if (!coursesOn(env) || req.method !== 'POST') return json({ error: 'Not found' }, 404);
+    return json(...await courses(path, env, user, body));
+  }
 
   if (path === '/me') {
     let now = await standing(env, user);
@@ -401,6 +410,7 @@ export async function accounts(path, req, env, json) {
 
   if (path === '/delete' && req.method === 'POST') {
     await cancel(env, user);                                 // never leave someone paying for an account that is gone
+    if (coursesOn(env)) await forget(env, user.id);
     await run(env, 'DELETE FROM codes WHERE email = ?', user.email);
     for (const t of ['sessions', 'subscriptions', 'logins', 'members', 'usage', 'orders']) await run(env, `DELETE FROM ${t} WHERE user_id = ?`, user.id);
     for (const t of ['members', 'classes']) await run(env, `DELETE FROM ${t} WHERE owner_id = ?`, user.id);

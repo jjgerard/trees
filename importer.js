@@ -1,6 +1,6 @@
 // Bringing in a module that already exists: finding the trees (or sentences) in a teacher's text or Word file and
 // sorting out which can be used as answers as they stand. Pure (no DOM), tested with `node --test`.
-import { toBracket, keyProblems, completeKey, withoutFullStop } from './assignment.js?v=5';
+import { toBracket, keyProblems, completeKey, withoutFullStop } from './assignment.js';
 
 // ---------------------------------------------------------------- text
 

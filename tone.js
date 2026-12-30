@@ -1,6 +1,6 @@
 // Tone as its own tier (Hayes ch. 15): link a melody of tones to syllables, one to one, then deal with what is left
 // over. Pure functions, tested with `node --test`.
-import { ONSETS, syllabify, textOf } from './prosody.js?v=1';
+import { ONSETS, syllabify, textOf } from './prosody.js';
 
 export const TONE_DEFAULT = { direction: 'right', extraTones: 'contour', extraSyllables: 'spread', defaultTone: 'L', adjacent: 'keep' };
 export const TONE_CHOICES = {

@@ -1,6 +1,6 @@
 // Syllables and stress (Hayes ch. 13-14): syllabify a word by maximal onsets under a sonority limit, weigh the
 // syllables, and place stress by a rule with parameters. Pure functions, tested with `node --test`.
-import { segment, symbolOf, featuresOf } from './features.js?v=1';
+import { segment, symbolOf, featuresOf } from './features.js';
 
 export const ONSETS = {
   english: { name: 'English-like', maxOnset: 3, sC: true, banned: 'tl dl θl ŋ', diphthongs: 'aɪ aʊ ɔɪ eɪ oʊ' },

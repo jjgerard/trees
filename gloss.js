@@ -585,19 +585,22 @@ document.addEventListener('keydown', e => {
   else if (k === 'y') { e.preventDefault(); redo(); }
 });
 function setTab(tab, push) {
-  const g = tab === 'gloss', m = tab === 'mark', p = tab === 'phon';
+  const g = tab === 'gloss', m = tab === 'teach', p = tab === 'ipa';
   body.classList.toggle('gloss-tab', g);
-  body.classList.toggle('mark-tab', m);
-  body.classList.toggle('phon-tab', p);
+  body.classList.toggle('teach-tab', m);
+  body.classList.toggle('ipa-tab', p);
   for (const b of $('seg-tab').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
-  document.title = g ? 'Gloss studio' : p ? 'Phonology studio' : 'Tree studio';
+  document.title = g ? 'Gloss studio' : p ? 'IPA studio' : m ? 'Teaching – Tree studio' : 'Tree studio';
   // a new history entry for each change of tab, so that Back returns to the tab before and does not leave the site
-  const hash = g ? '#gloss' : m ? '#mark' : p ? '#phon' : '';
+  const hash = g ? '#gloss' : m ? '#teach' : p ? '#ipa' : '';
   if (push && location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search);
-  if (g) renderPreview(); else if (!p && TS.onShow) TS.onShow();
-  document.dispatchEvent(new Event('studio-tab'));                  // marking-tab.js borrows the tree editor
+  if (g) renderPreview(); else if (!p && !m && TS.onShow) TS.onShow();
+  document.dispatchEvent(new Event('studio-tab'));                  // teach.js borrows the tree editor
 }
-const tabOfHash = () => (location.hash === '#gloss' ? 'gloss' : location.hash === '#phon' && location.protocol !== 'file:' ? 'phon' : /^#mark(=|$)/.test(location.hash) ? 'mark' : 'trees');
+const tabOfHash = () => {
+  const h = location.protocol === 'file:' && location.hash !== '#gloss' ? '' : location.hash;
+  return h === '#gloss' ? 'gloss' : /^#(ipa|phon)$/.test(h) ? 'ipa' : /^#(teach|mark|course=|join-course=)/.test(h) ? 'teach' : 'trees';
+};
 $('seg-tab').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab, true); });
 window.addEventListener('popstate', () => setTab(tabOfHash(), false));       // Back and Forward, and a hash typed by hand
 window.addEventListener('resize', () => { if (body.classList.contains('gloss-tab')) renderPreview(); });

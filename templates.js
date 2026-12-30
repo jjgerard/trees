@@ -1,7 +1,7 @@
 // The four template courses: one per subject, ready to practise or for an instructor to copy and change.
-import { SAMPLE } from './assignment.js?v=5';
-import { SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, LINE_PROBLEMS, TONE_PROBLEMS } from './phon-problems.js?v=1';
-import { TYPE_QUESTIONS, TRUTH_QUESTIONS, LAMBDA_QUESTIONS, COMPOSE_QUESTIONS } from './sem-content.js?v=1';
+import { SAMPLE } from './assignment.js';
+import { SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, LINE_PROBLEMS, TONE_PROBLEMS } from './phon-problems.js';
+import { TYPE_QUESTIONS, TRUTH_QUESTIONS, LAMBDA_QUESTIONS, COMPOSE_QUESTIONS } from './sem-content.js';
 
 const tree = (key, i) => ({ id: 'x' + i, type: 'tree', sentence: SAMPLE.items.find(it => it.keys[0] === key)?.sentence, keys: [key] });
 const symbols = SYMBOL_DRILLS.map((s, i) => ({ id: 'sym' + i, type: 'symbol', sound: s }));

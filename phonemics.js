@@ -1,6 +1,6 @@
 // Phonemic analysis of a data set: where two sounds occur, minimal pairs, and whether they contrast (Hayes ch. 2).
-import { segment, symbolOf, unsegment, featuresOf, FEATURES, matches } from './features.js?v=1';
-import { derive, surfaceOf } from './rules.js?v=1';
+import { segment, symbolOf, unsegment, featuresOf, FEATURES, matches } from './features.js';
+import { derive, surfaceOf } from './rules.js';
 
 // One form to a line: "paki 'dog'". The gloss is optional.
 export function parseData(text) {

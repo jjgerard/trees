@@ -4,6 +4,7 @@
 // It accepts one JPEG/PNG/WebP photo, asks a vision model to read the drawn tree, and returns the bracketing text.
 // Nothing is stored; photos are forwarded to the model provider and discarded.
 // Optionally the photo features are for subscribers only (accounts.js).
+import { coursesOn } from './courses.js';
 import { paid, accounts, webhook, signin, providers, userOf, standing, takePhoto, plans, pack } from './accounts.js';
 
 const MAX_B64 = 4_000_000;                       // ~3 MB of image after base64
@@ -83,7 +84,7 @@ export default {
       try { return await webhook(req, env); } catch (e) { console.log(e.message); return new Response('Try again', { status: 500 }); }
     }
     // signing in: the browser goes to these as pages, so again there is no Origin
-    if ((path === '/auth/start' || path === '/auth/callback') && req.method === 'GET' && paid(env)) {
+    if ((path === '/auth/start' || path === '/auth/callback') && req.method === 'GET' && (paid(env) || coursesOn(env))) {
       if (env.LIMITER && !(await env.LIMITER.limit({ key: 'signin ' + (req.headers.get('CF-Connecting-IP') || 'anon') })).success) return new Response('Too many tries. Wait a minute.', { status: 429 });
       try { return await signin(path, req, env); } catch (e) { console.log(e.message); return Response.redirect(env.SITE_URL + '?signin=failed', 302); }
     }
@@ -100,12 +101,14 @@ export default {
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     // what the site needs to know: whether to offer signing in at all
-    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, plans: plans(env), pack: pack(env), providers: providers(env) } : { paid: false });
+    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, courses: coursesOn(env), plans: plans(env), pack: pack(env), providers: providers(env) }
+      : coursesOn(env) ? { paid: false, courses: true, plans: [], pack: null, providers: providers(env) } : { paid: false });
     if (req.method !== 'POST' && !(path === '/me' && req.method === 'GET')) return json({ error: 'POST only' }, 405);
     if (!ok) return json({ error: 'Not allowed from this site' }, 403);
 
     // per-visitor rate limit (see the [[unsafe.bindings]] / ratelimits block in wrangler.toml)
-    if (env.LIMITER) {
+    // (the photo limit: a whole class answering from one university address must not run into it)
+    if (env.LIMITER && !path.startsWith('/courses/')) {
       const ip = req.headers.get('CF-Connecting-IP') || 'anon';
       const { success } = await env.LIMITER.limit({ key: ip });
       if (!success) return json({ error: 'Too many photos just now. Wait a minute and try again.' }, 429);
@@ -113,7 +116,7 @@ export default {
 
     let user = null, now = null, taken = null;
     if (path !== '/') {
-      if (!paid(env)) return json({ error: 'Not found' }, 404);
+      if (!paid(env) && !coursesOn(env)) return json({ error: 'Not found' }, 404);
       try { return await accounts(path, req, env, json); }
       catch (e) { console.log(e.message); return json({ error: 'Something went wrong. Try again in a moment.' }, 502); }
     }

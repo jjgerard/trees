@@ -1,8 +1,8 @@
 // Courses: weeks of questions, what a student has done in them, what they hand in, and the gradebook.
 // Pure (no DOM), so the server uses the same code to copy, check and mark.
-import { readQuestion, checkAnswer, skillsOf, newId, SKILLS, typeOf } from './questions.js?v=1';
-import { readAssignment, wordsOf } from './assignment.js?v=5';
-import { findTrees, findSentences, assess } from './importer.js?v=1';
+import { readQuestion, checkAnswer, skillsOf, newId, SKILLS, typeOf } from './questions.js';
+import { readAssignment, wordsOf } from './assignment.js';
+import { findTrees, findSentences, assess } from './importer.js';
 
 export const MAX_WEEKS = 40, MAX_QUESTIONS = 100, MAX_TOTAL = 800;
 const str = (v, max, fallback = '') => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : fallback);

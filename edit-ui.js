@@ -1,0 +1,182 @@
+// The forms an instructor fills in to write a question. Plain language, one thing at a time.
+// `form(box, type, q)` draws the form (filled in from q, if editing) and returns read(): the question as typed,
+// which the page then checks with readQuestion. Trees are drawn in the tree editor instead (teach.js).
+import { SEGMENTS, FEATURES, classOf } from './features.js';
+import { parseData, inventory, analyse } from './phonemics.js';
+import { ONSETS, STRESS_RULES, checkStress } from './prosody.js';
+import { TONE_CHOICES, checkTone } from './tone.js';
+import { DRILL_INVENTORY } from './phon-problems.js';
+import { truth, compose, showType } from './semantics.js';
+import { MODEL, LEXICON } from './sem-content.js';
+import { parseBracket } from './marking.js';
+import { el, keyboard, select, toneControls } from './widgets.js';
+import { modelText } from './answer-ui.js';
+
+const lines = s => String(s).split('\n').map(l => l.trim()).filter(Boolean);
+const list = s => String(s).split(/[,;\s]+/).filter(Boolean);
+const field = (box, label, value, rows) => {
+  const l = el('label', { className: 'f' }, box);
+  el('span', {}, l, label);
+  const i = rows ? el('textarea', { rows, value: value || '', spellcheck: false }, l) : el('input', { type: 'text', value: value || '', spellcheck: false }, l);
+  i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off');
+  return i;
+};
+// a line under the form that says, as the instructor types, what the question as written will expect
+const preview = (box, inputs, say) => {
+  const out = el('div', { className: 'p-say', role: 'status' }, box);
+  const run = () => { let t; try { t = say(); } catch (e) { t = e.message; } out.textContent = t || ''; out.hidden = !t; };
+  for (const i of inputs) i.addEventListener('input', run);
+  run();
+};
+const onsetMenu = (box, value) => {
+  let v = value || 'rising';
+  select(el('div', { className: 'p-row' }, box), 'Which consonant clusters can start a syllable?', Object.entries(ONSETS).map(([k, o]) => [k, o.name]), v, x => { v = x; });
+  return () => v;
+};
+
+const FORMS = {
+  symbol(box, q) {
+    let sound = q?.sound || 'ʃ';
+    select(el('div', { className: 'p-row' }, box), 'The sound:', [...SEGMENTS].map(([s, info]) => [s, `${s}  ${info.name}`]), sound, v => { sound = v; });
+    return () => ({ sound });
+  },
+
+  class(box, q) {
+    el('p', { className: 'muted' }, box, 'Choose the features. The line below shows which English sounds students should click.');
+    const chosen = new Map((q?.spec || []).map(([v, f]) => [f, v]));
+    const grid = el('div', { className: 'p-features' }, box);
+    let out;
+    const say = () => {
+      const spec = [...chosen].map(([f, v]) => [v, f]);
+      out.textContent = !spec.length ? 'No features chosen yet.' : `Answer: ${classOf(spec, DRILL_INVENTORY).join(' ') || 'no English sound has all of these'}`;
+    };
+    for (const f of FEATURES) select(grid, f, [['', '—'], ['+', '+'], ['-', '−']], chosen.get(f) || '', v => { if (v) chosen.set(f, v); else chosen.delete(f); say(); });
+    out = el('div', { className: 'p-say ipa' }, box);
+    say();
+    return () => ({ spec: [...chosen].map(([f, v]) => [v, f]) });
+  },
+
+  transcribe(box, q) {
+    const word = field(box, 'The English word', q?.word);
+    const accepted = field(box, 'Answers you accept, one to a line (add one for each accent you want to allow)', q?.accepted.join('\n'), 3);
+    keyboard(box);
+    return () => ({ word: word.value.trim(), accepted: lines(accepted.value) });
+  },
+
+  distribution(box, q) {
+    const title = field(box, 'A short title', q?.title);
+    const data = field(box, "The data: one word to a line, in IPA, with a meaning in quotes if you like, such as paki 'dog'", q?.data, 8);
+    const a = field(box, 'First sound', q?.a), b = field(box, 'Second sound', q?.b);
+    preview(box, [data, a, b], () => {
+      if (!data.value.trim() || !a.value.trim() || !b.value.trim()) return 'Fill in the data and both sounds.';
+      const r = analyse(parseData(data.value).words, a.value.trim(), b.value.trim());
+      return r.verdict === 'missing' ? `Both sounds must appear. These do: ${inventory(parseData(data.value).words).join(' ')}`
+        : r.verdict === 'complementary' ? `Answer: allophones${r.restricted ? `; [${r.restricted}] is the one a rule makes` : ''}.` : 'Answer: separate phonemes.';
+    });
+    keyboard(box);
+    return () => ({ title: title.value, data: data.value.trim(), a: a.value.trim(), b: b.value.trim() });
+  },
+
+  derivation(box, q) {
+    const title = field(box, 'A short title', q?.title);
+    const note = field(box, 'Instructions for students', q?.note || 'Write rules that turn each underlying form into its surface form.');
+    const data = field(box, 'One word to a line: underlying > pronounced, such as kæt+z > kæts', q?.data.map(x => x.join(' > ')).join('\n'), 7);
+    const l = el('label', { className: 'inl' }, box);
+    const ordering = el('input', { type: 'checkbox', checked: !!q?.ordering }, l);
+    l.append(' This one is about the order of the rules');
+    el('p', { className: 'muted' }, box, 'Any rules that give every form are accepted.');
+    keyboard(box, ['→', '∅']);
+    return () => ({ title: title.value, note: note.value, data: lines(data.value).map(x => x.split(/\s*(?:>|→|->)\s*/)), ordering: ordering.checked });
+  },
+
+  paradigm(box, q) {
+    const title = field(box, 'A short title', q?.title);
+    const heads = field(box, 'Column headings for the forms, separated by commas. The first is the bare word; the others have a suffix.', q?.columns.map(c => c[0]).join(', ') || 'singular, plural');
+    const rows = field(box, 'One word to a line: meaning, then each form, separated by commas, such as wheel, lup, luba', q?.rows.map(r => r.join(', ')).join('\n'), 8);
+    const hintBox = field(box, 'A hint (optional)', q?.hint);
+    el('p', { className: 'muted' }, box, 'Any underlying forms and rules that give the whole table are accepted.');
+    keyboard(box);
+    const split = s => s.split(',').map(x => x.trim()).filter(Boolean);
+    return () => ({ title: title.value, columns: split(heads.value).map((c, i) => [c, i > 0]), rows: lines(rows.value).map(split), hint: hintBox.value });
+  },
+
+  syllable(box, q) {
+    const words = field(box, 'The words, in IPA, separated by spaces', q?.words.join(' '));
+    const onsets = onsetMenu(box, q?.onsets || 'english');
+    const note = field(box, 'Instructions (optional)', q?.note);
+    keyboard(box);
+    return () => ({ words: list(words.value), onsets: onsets(), note: note.value });
+  },
+
+  stress(box, q) {
+    const title = field(box, 'A short title', q?.title);
+    const data = field(box, 'Words with their stress marked, one to a line, such as paˈtaka', q?.data.join('\n'), 6);
+    const onsets = onsetMenu(box, q?.onsets);
+    keyboard(box, ['ˈ', 'ˌ']);
+    preview(box, [data], () => {
+      const words = lines(data.value);
+      if (words.length < 3) return 'Give at least three words.';
+      const found = [];
+      for (const rule of Object.keys(STRESS_RULES)) for (const secondary of ['none', 'before', 'after', 'both']) for (const codaHeavy of [true, false]) {
+        if (checkStress(words, { rule, secondary, codaHeavy, heavyFrom: 'left', otherwise: 'first' }, ONSETS[onsets()]).pass) found.push(STRESS_RULES[rule]);
+      }
+      return found.length ? `Students can solve this: for example “${found[0]}” fits.` : 'Check these words: the simple rules on the menu do not give all of them.';
+    });
+    return () => ({ title: title.value, data: lines(data.value), onsets: onsets() });
+  },
+
+  lines(box, q) {
+    const word = field(box, 'The word (its vowels carry the tones)', q?.word);
+    const melody = field(box, 'The tones, such as H L', q?.melody);
+    const config = { ...q?.config };
+    for (const [key, [label, options]] of Object.entries(TONE_CHOICES)) select(el('div', { className: 'p-row' }, box), label, options, config[key] ?? options[0][0], v => { config[key] = v; });
+    const note = field(box, 'The principles, told to students', q?.note || 'Link one to one from the left.');
+    return () => ({ word: word.value.trim(), melody: melody.value.trim(), config, note: note.value });
+  },
+
+  tone(box, q) {
+    const title = field(box, 'A short title', q?.title);
+    const data = field(box, 'One word to a line: segments, melody, pronunciation, separated by commas, such as mata, H L, mátà', q?.data.map(r => r.join(', ')).join('\n'), 6);
+    keyboard(box);
+    const rows = () => lines(data.value).map(l => l.split(',').map(x => x.trim()));
+    preview(box, [data], () => {
+      if (rows().length < 2) return 'Give at least two words.';
+      let found = [{}];
+      for (const [key, [, options]] of Object.entries(TONE_CHOICES)) found = found.flatMap(c => options.map(o => ({ ...c, [key]: o[0] })));
+      return found.some(c => checkTone(rows(), c).pass) ? 'Students can solve this from the menus.' : 'Check these words: no choice on the menus gives all of them.';
+    });
+    return () => ({ title: title.value, data: rows() });
+  },
+
+  'sem-type'(box, q) {
+    const expression = field(box, 'The word or phrase', q?.expression);
+    const key = field(box, 'Its type, such as <e,t>', q?.key);
+    return () => ({ expression: expression.value.trim(), key: key.value.trim() });
+  },
+
+  'sem-truth'(box, q) {
+    modelText(q?.model || MODEL, box);
+    const s = field(box, 'One sentence to a line: the English, then =, then its formula, such as Some cat sleeps. = ∃x[cat(x) ∧ sleep(x)]', q?.sentences.map(x => x.join(' = ')).join('\n'), 5);
+    const rows = () => lines(s.value).map(l => { const i = l.indexOf('='); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; });
+    preview(box, [s], () => rows().map(([e, f]) => `${e}  →  ${f ? (truth(f, q?.model || MODEL) ? 'TRUE' : 'FALSE') : 'add a formula after ='}`).join('\n'));
+    el('p', { className: 'muted' }, box, 'Symbols can be typed as words: forall, exists, not, and, or, ->');
+    return () => ({ sentences: rows(), ...(q?.model ? { model: q.model } : {}) });
+  },
+
+  'sem-lambda'(box, q) {
+    const ask = field(box, 'What students are asked for, completing “Write the meaning of …”', q?.ask);
+    const key = field(box, 'Your answer, such as \\x. cat(x)', q?.key);
+    const hintBox = field(box, 'A hint (optional)', q?.hint);
+    el('p', { className: 'muted' }, box, 'Any expression that means the same as yours is accepted.');
+    return () => ({ ask: ask.value.trim(), key: key.value.trim(), hint: hintBox.value });
+  },
+
+  'sem-compose'(box, q) {
+    const tree = field(box, 'The sentence as a bracketed tree, such as [S [NP [N Ann]] [VP [V smokes]]]', q?.tree, 3);
+    el('p', { className: 'muted' }, box, `Words that have meanings built in: ${Object.keys(LEXICON).join(', ')}.`);
+    preview(box, [tree], () => (tree.value.trim() ? compose(parseBracket(tree.value.trim()), q?.lexicon || LEXICON).rows.map(r => `${r.label} “${r.words}”: ${showType(r.type)}  ${r.formula}`).join('\n') : ''));
+    return () => ({ tree: tree.value.trim(), ...(q?.lexicon ? { lexicon: q.lexicon } : {}) });
+  },
+};
+
+export function form(box, type, q) { return FORMS[type](box, q); }

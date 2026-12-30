@@ -1,15 +1,15 @@
 // The one question format. Everything a student answers is { id, type, ...content and key }; every answer is checked here.
 // Pure (no DOM), so the page, the tests and the server mark with the same code.
-import { SKILLS as TREE_SKILLS, mark, parseBracket } from './marking.js?v=4';
-import { keyProblems, wordsOf, plainText, MAX_KEYS, MAX_TEXT } from './assignment.js?v=5';
-import { segment, SEGMENTS, classOf, specText, tidy } from './features.js?v=1';
-import { parseRules, check as checkRules, checkParadigm, morpheme } from './rules.js?v=1';
-import { parseData, analyse, checkAllophony } from './phonemics.js?v=1';
-import { ONSETS, checkSyllables, checkStress, syllabify, STRESS_RULES } from './prosody.js?v=1';
-import { checkTone, checkLines, syllablesOf, parseMelody, TONE_CHOICES } from './tone.js?v=1';
-import { PHON_SKILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
-import { parse as parseFormula, parseType, sameType, equivalent, typecheck, showType, truth, compose } from './semantics.js?v=1';
-import { MODEL, LEXICON } from './sem-content.js?v=1';
+import { SKILLS as TREE_SKILLS, mark, parseBracket } from './marking.js';
+import { keyProblems, wordsOf, plainText, MAX_KEYS, MAX_TEXT } from './assignment.js';
+import { segment, SEGMENTS, classOf, specText, tidy } from './features.js';
+import { parseRules, check as checkRules, checkParadigm, morpheme } from './rules.js';
+import { parseData, analyse, checkAllophony } from './phonemics.js';
+import { ONSETS, checkSyllables, checkStress, syllabify, STRESS_RULES } from './prosody.js';
+import { checkTone, checkLines, syllablesOf, parseMelody, TONE_CHOICES } from './tone.js';
+import { PHON_SKILLS, DRILL_INVENTORY } from './phon-problems.js';
+import { parse as parseFormula, parseType, sameType, equivalent, typecheck, showType, truth, compose } from './semantics.js';
+import { MODEL, LEXICON } from './sem-content.js';
 
 export const SUBJECTS = { syntax: 'Syntax', phonetics: 'Phonetics', phonology: 'Phonology', semantics: 'Semantics' };
 
@@ -65,7 +65,7 @@ export const TYPES = {
 
   symbol: {
     subject: 'phonetics', name: 'Which symbol is it?', about: 'Students see a description and give the IPA symbol.',
-    title: q => SEGMENTS.get(q.sound)?.name || q.sound,
+    title: q => q.name || SEGMENTS.get(q.sound)?.name || q.sound,
     validate: q => ({ sound: SEGMENTS.has(q.sound) ? q.sound : bad('Choose a sound from the chart.') }),
     check(q, a) {
       if (!String(a || '').trim()) return unready('Type one symbol first.');
@@ -246,7 +246,7 @@ export const TYPES = {
       return { data, title: String(q.title || '').slice(0, 120) };
     },
     check(q, a) {
-      if (!a || !a.direction) return unready('Choose from the menus first.');
+      if (!a || Object.keys(TONE_CHOICES).some(k => a[k] === undefined || a[k] === '')) return unready('Choose something in every menu first.');
       const r = checkTone(q.data, a);
       return result(r.pass, 'tone', r.pass ? 'Right: these principles give every word.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} words come out wrong.`, { rows: r.rows });
     },
@@ -337,8 +337,22 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function checkAnswer(q, answer) { return typeOf(q).check(q, answer); }
 
+// What a student on an online course is sent: the question without its answer. The server keeps the rest and marks.
+export function redact(q) {
+  const base = { id: q.id, type: q.type, hidden: true, skills: skillsOf(q) };
+  if (q.type === 'tree') return { ...base, sentence: q.sentence, words: wordsOf(q.keys[0]) };
+  if (q.type === 'symbol') return { ...base, name: SEGMENTS.get(q.sound).name };
+  if (q.type === 'transcribe') return { ...base, word: q.word };
+  if (q.type === 'sem-type') return { ...base, expression: q.expression };
+  if (q.type === 'sem-truth') return { ...base, title: q.title, sentences: q.sentences.map(([english]) => [english]), ...(q.model ? { model: q.model } : {}) };
+  if (q.type === 'sem-lambda') return { ...base, ask: q.ask, hint: q.hint };
+  // the other kinds are computed from what students are shown: there is no separate answer to hold back
+  return { ...q, ...base };
+}
+
 // The skills a question can give credit for (from its key).
 export function skillsOf(q) {
+  if (q.hidden) return q.skills;
   if (q.type === 'tree') return [...new Set(q.keys.flatMap(k => Object.entries(mark(k, k).skills).filter(([, s]) => s.tested).map(([id]) => id)))];
   return [{ symbol: 'symbols', class: 'natural-classes', transcribe: 'transcription', distribution: 'distribution', derivation: q.ordering ? 'ordering' : 'rules', paradigm: 'paradigms', syllable: 'syllables', stress: 'stress', lines: 'association', tone: 'tone', 'sem-type': 'sem-types', 'sem-truth': 'sem-truth', 'sem-lambda': 'sem-lambda', 'sem-compose': 'sem-compose' }[q.type]];
 }
