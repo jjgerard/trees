@@ -90,7 +90,7 @@ function sounds(root) {
 
 function syllables(root) {
   el('p', { className: 'muted' }, root, 'Words in IPA, separated by spaces. Each vowel takes the longest onset allowed; what is left closes the syllable before.');
-  const t = area(root, 'Words', S.words, 2, v => { S.words = v; draw(); });
+  const t = area(root, 'Words', S.words, 2, v => { S.words = v; save(); draw(); });
   const row = el('div', { className: 'p-row' }, root);
   const preset = Object.keys(ONSETS).find(k => ['maxOnset', 'sC', 'banned', 'diphthongs'].every(f => ONSETS[k][f] === S.onsets[f])) || '';
   select(row, 'Onsets:', [...Object.entries(ONSETS).map(([k, o]) => [k, o.name]), ...(preset ? [] : [['', 'My own']])], preset, v => { if (v) { S.onsets = { ...ONSETS[v] }; save(); render(); } });
@@ -121,7 +121,7 @@ function syllables(root) {
 
 function tone(root) {
   el('p', { className: 'muted' }, root, 'One word to a line, then a colon and its melody: mataka : H L. Vowels carry the tones.');
-  area(root, 'Words and melodies', S.tones, 3, v => { S.tones = v; draw(); });
+  area(root, 'Words and melodies', S.tones, 3, v => { S.tones = v; save(); draw(); });
   toneControls(root, S.tone, () => { save(); draw(); });
   const out = el('div', {}, root);
   function draw() {

@@ -43,7 +43,7 @@ export function area(parent, label, value, rows, onInput) {
   el('span', {}, l, label);
   const t = el('textarea', { rows, value, spellcheck: false }, l);
   for (const a of ['autocapitalize', 'autocorrect', 'autocomplete']) t.setAttribute(a, 'off');
-  t.addEventListener('input', () => { onInput(t.value); save(); });
+  t.addEventListener('input', () => onInput(t.value));
   return t;
 }
 

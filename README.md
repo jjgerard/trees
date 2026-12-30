@@ -1,6 +1,6 @@
 # Tree studio
 
-A drawing tool for publication-quality syntax trees. It runs in the browser, needs no account or install, stores nothing on a server, and has no build step.
+A drawing tool for publication-quality syntax trees. It runs in the browser, needs no account or install, stores nothing on a server unless you join an online class, and has no build step.
 The one exception is the optional **From a photo** button: the photo is sent through a small proxy to an AI model that reads it, and is not kept.
 It counts visits anonymously (how many, and from which country) with a cookie-free analytics script; see `analytics.js`.
 
@@ -39,45 +39,33 @@ The **Glosses** tab sets out interlinear glossed examples: each word of the exam
 - **📷 Photo** reads glossed examples from a photo or a page of a book. Check every word: handwriting, special characters and the
   word-by-word pairing can all be misread. It uses the same small proxy as the tree photo reader; redeploy `worker/` to turn it on.
 
-## Marking (the third tab)
+## IPA (the third tab)
 
-Students build the X-bar tree for each sentence of an assignment and press **Check**: wrong nodes turn red, a hint names what
-is missing without giving the answer, and each skill the sentence tests (complements, adjuncts, PP attachment and so on, see
-`PLAN.md`) is shown as passed or not yet. The sentence's words are locked. Movement is not marked yet.
-A skill is **passed** once it is right in 2 different sentences (the teacher can choose 1 to 3) and stays passed; getting it
-right on the first try earns a star.
+- **Type IPA** with a symbol keyboard, or read it from a photo.
+- **Sound chart** with distinctive features after Hayes, *Introductory Phonology*. Find sounds by feature, or pick sounds
+  and ask whether they are a natural class.
+- **Syllables** draws syllable trees under a metrical grid, from the onsets you allow and a stress rule with settings.
+- **Tone** links a melody to syllables on two tiers. Both drawings download as SVG.
 
-- **Making an assignment.** On **Marking → Make an assignment**, type a sentence, press **Build its tree**, build it on the
-  Trees tab (click a word, then a part, to put the part above it) and press **Add to assignment**. A tree drawn or pasted
-  any other way can be added too. Add other accepted answers for a sentence the same way, then share a link or a `.json` file.
-  Unfinished trees are refused, and a tree that skips a level (NP straight over N) is offered with the level filled in.
-  **Edit** changes a listed sentence; to change a downloaded assignment, open it and press **Edit the open assignment**.
-  **Import an existing module** takes pasted bracketings, Word, text, LaTeX and assignment files, pictures of drawn trees
-  (read by the photo service) or a plain list of sentences. Sound trees are added; the rest wait to be checked.
-  Sending a changed assignment again keeps what students have already drawn for unchanged sentences.
-- **Results.** **Copy my results** gives a student a short report to send; it comes from their browser, so it is not proof.
-  **Clear my record** readies a shared computer for the next person. Marking does not work from a downloaded copy.
-- **Practice only.** There are no accounts: progress stays in the student's browser, and the answers travel inside the link
-  or file, so it is not suitable for graded work.
+## Teaching (the fourth tab)
 
-The checker is `marking.js` (no dependencies); `npm test` runs its tests.
+Everything here is marked automatically.
 
-## Phonology (the fourth tab)
+- **Template spaces** for Syntax, Phonetics, Phonology and Semantics, open to anyone: X-bar trees; symbols, natural
+  classes and transcription; phonemes, ordered rules, paradigms, syllables, stress and tone; types, truth in a model,
+  lambda expressions and composition. Phonology also has phoneme and rule workbenches.
+- **A skill is passed** once it is right in 2 different questions. Right on the first try earns a star.
+- **Make a course.** Weeks of questions: ready-made ones, your own (with **Try it as a student**), or old worksheets
+  brought in from Word, text, LaTeX, pictures of trees or earlier assignment files. Copy a link for a week or for all of it.
+- **Students** open the link, answer, and press **Send my results**; they paste them into an email or attach a file.
+- **Results.** Paste what students sent to get a gradebook, re-marked from their answers, and a CSV.
+- **Limits of link courses.** The answers travel inside the link, and results come from the student's browser, so treat
+  them as practice or completion credit, not secure assessment. Online classes (switched off until set up, see
+  `worker/README.md`) keep the answers on the server, mark there and fill the gradebook by themselves.
+- Teaching does not work from a downloaded copy. Movement in trees is not marked yet.
 
-- **Sounds.** The IPA chart with distinctive features after Hayes, *Introductory Phonology*. Find sounds by feature, or pick
-  sounds and ask whether they are a natural class. The values were checked against the spreadsheet on Hayes's
-  [course page](https://brucehayes.org/120a/).
-- **Phonemes.** Paste a data set and compare two sounds: minimal pairs, environments, and whether they look contrastive or allophonic.
-- **Rules.** Ordered rules (`A → B / C _ D`, features, `α` variables, `C0`, optional items) with a derivation table and LaTeX export.
-- **Syllables.** Syllable trees under a metrical grid, from the onsets you allow and a stress rule with settings
-  (fixed position, weight, secondary stress). Download the drawing as SVG. Rules can also apply to syllabified forms.
-- **Tone.** A tone melody linked to syllables, drawn on two tiers: direction of linking, spreading, contours, default
-  and floating tones, and what happens when two high tones meet. Practice includes drawing the lines yourself.
-- **Practice.** Symbol and feature drills, phonemic analysis, rule problems, syllabification, stress, tone and paradigms (propose the underlying forms and the
-  rules) on invented data; a skill is passed after 2 problems.
-- **📷 Photo** reads IPA data and rules from a photo, after `worker/` is redeployed. Check every symbol.
-
-Intonation is not covered yet (see `PLAN-linguistics.md`).
+The engines are plain modules with no page code: `marking.js` (trees), `rules.js`, `phonemics.js`, `prosody.js`,
+`tone.js`, `semantics.js`, with `questions.js` (every question type) and `course.js`; `npm test` runs their tests.
 
 ## Keyboard
 
@@ -99,7 +87,7 @@ made on your own computer and are safe to send.
 ## Running it yourself
 
 Download the repository and open `index.html`, or serve the folder from anything at all. It has no back end and no
-dependencies. Your work is saved in your browser only.
+dependencies. Your work is saved in your browser only (online classes, if switched on, are the exception).
 
 ## Licence
 

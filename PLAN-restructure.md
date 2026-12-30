@@ -70,20 +70,21 @@ owns the engines, the pages and the question format. The schema above is the agr
 **Also on that side:** a new front page (branch `claude/gracious-ride-p3n52r`, not yet published) moves the studio to
 `app.html`. It should be published or dropped before the restructure starts, and it needs new wording for these areas.
 
-## Phases
+## Where it stands
 
-| Phase | What | Needs accounts | Done when |
-|---|---|---|---|
-| 0. Join up | Fix **Start again** (broken on the live site); merge `main` into this branch (conflicts in `index.html` and `worker/README.md`); settle the front page | No | One branch, tests pass, live |
-| 1. New navigation | Trees, Glosses, IPA, Teaching; move the existing pieces; keep old links and saved work | No | Every current feature is reachable from its new place |
-| 2. One question format | Adapt the existing checkers; one question screen and record; a template course in Syntax, Phonetics and Phonology; share a week by link or file | No | A student can do a mixed week and see one set of skills |
-| 3. Courses | Schema, enrolment, server marking, hand-in | Yes | An instructor publishes a week and a student's result appears |
-| 4. Instructor | Course builder, weekly import, preview as student, gradebook, CSV | Yes | The instructor walkthrough runs with no dead ends |
-| 5. Student | My courses, what is due, progress, feedback | Yes | The student walkthrough runs with no dead ends |
-| 6. Semantics | Engines, question types, template course | No | A template week is marked |
-| Later | Movement marking, transcription audio, sign-in from a university LMS (LTI) | | |
+| Phase | State |
+|---|---|
+| 0. Join up | `main` merged. Start again fixed. Not yet published; the new front page is still unpublished |
+| 1. New navigation | Done. Old links and saved work carry over |
+| 2. One question format | Done: 15 question types, four template courses |
+| 3. Courses | Built, switched off (`COURSES`): publish, join, server marking. Needs setting up (`worker/README.md`) |
+| 4. Instructor | Done: builder, import, preview, gradebook, CSV |
+| 5. Student | Done: classes, due dates, progress, feedback, hand-in |
+| 6. Semantics | Done, without movement: types, truth, lambda expressions, composition |
+| Later | Movement marking, transcription audio, sign-in from a university LMS (LTI) |
 
-Phase 6 does not depend on 3-5 and can run alongside them.
+Checked by scripted walkthroughs as an instructor and a student (desktop and phone), not yet by real people.
+Decisions taken: courses are free; completion credit per skill, not percentages.
 
 ## What the walkthrough problems turn into
 
