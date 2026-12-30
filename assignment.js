@@ -2,11 +2,31 @@
 // An assignment is { format: 'trees-assignment', version: 1, title, need, items: [{ sentence, keys: [bracketing, ...] }] };
 // `need` is how many different sentences a skill has to be right in to be passed.
 // The words a student is given come from the first key; further keys are other accepted answers over the same words.
-import { annotate, mark, parseBracket, parseLabel } from './marking.js';
+import { annotate, mark, parseBracket, parseLabel, isTrace, indexOf, overtWords } from './marking.js';
 
 export const MAX_ITEMS = 100, MAX_KEYS = 8, MAX_TEXT = 4000;
 
-export const wordsOf = key => annotate(parseBracket(key)).words;
+// the words as they are said: traces and the subscripts that connect them are part of the answer, not of the sentence
+export const wordsOf = key => overtWords(annotate(parseBracket(key)).words);
+export const hasMovement = key => annotate(parseBracket(key)).words.some(isTrace);
+
+// Arrows drawn on the page ([from, to] node refs) written as subscripts, which is how movement is stored and marked.
+export function indexArrows(tree, arrows) {
+  const copy = n => ({ ...n, children: n.children.map(copy) });
+  const out = copy(tree);
+  if (!arrows?.length) return out;
+  const nodes = new Map(), used = new Set();
+  const walk = n => { nodes.set(n.ref, n); const x = indexOf(n.label); if (x !== null) used.add(x); n.children.forEach(walk); };
+  walk(out);
+  const fresh = () => { const x = [...'ijklmnopq'].find(c => !used.has(c)) || 'x' + used.size; used.add(x); return x; };
+  for (const [from, to] of arrows) {
+    const a = nodes.get(from), b = nodes.get(to);
+    if (!a || !b) continue;
+    const x = indexOf(a.label) ?? indexOf(b.label) ?? fresh();
+    for (const n of [a, b]) if (indexOf(n.label) === null) n.label += '_' + x;
+  }
+  return out;
+}
 const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.toLowerCase() === b[i].toLowerCase());
 
 // The editor's plain tree -> a bracketing that parseBracket reads back.
@@ -66,10 +86,21 @@ export function keyProblems(key) {
   for (const n of root.nodes) {
     if (!n.children.length) out.push(`${n.label || 'A node'} has nothing under it.`);
     else if (!n.tri && !n.insideTri && n.level !== 0) {
-      for (const c of n.children) if (c.word) out.push(`“${c.label}” needs a head such as N, V or I directly above it.`);
+      for (const c of n.children) if (c.word && !isTrace(c.label)) out.push(`“${c.label}” needs a head such as N, V or I directly above it.`);
     }
   }
   const r = mark(key, key);
+  if (hasMovement(key) && !r.hints.length) {
+    // every trace has to be connected to something that is said
+    const connected = new Map();
+    const walk = n => { const x = indexOf(n.label); if (x !== null) { const c = connected.get(x) || [false, false]; c[isSilent(n) ? 0 : 1] = true; connected.set(x, c); } n.children.forEach(walk); };
+    const isSilent = n => (n.word ? isTrace(n.label) : n.children.length > 0 && n.children.every(isSilent));
+    walk(parseBracket(key));
+    const traces = [];
+    const find = (n, above) => { const x = above || (indexOf(n.label) !== null && connected.get(indexOf(n.label))?.every(Boolean)); if (n.word) { if (isTrace(n.label)) traces.push(!!x); } else n.children.forEach(c => find(c, x)); };
+    find(parseBracket(key), false);
+    if (traces.some(t => !t)) out.push('A trace (t) is not connected to what moved. For movement, draw an arrow from the t to what moved, or give both the same subscript.');
+  }
   for (const n of r.nodes) for (const x of n.reasons) out.push(x.message);
   if (!out.length && !r.complete) out.push('The checker cannot mark this tree as correct.');
   const all = [...new Set(out)];

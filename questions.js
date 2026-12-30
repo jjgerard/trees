@@ -1,7 +1,7 @@
 // The one question format. Everything a student answers is { id, type, ...content and key }; every answer is checked here.
 // Pure (no DOM), so the page, the tests and the server mark with the same code.
 import { SKILLS as TREE_SKILLS, mark, parseBracket } from './marking.js';
-import { keyProblems, wordsOf, plainText, MAX_KEYS, MAX_TEXT } from './assignment.js';
+import { keyProblems, wordsOf, hasMovement, plainText, MAX_KEYS, MAX_TEXT } from './assignment.js';
 import { segment, SEGMENTS, classOf, specText, tidy } from './features.js';
 import { parseRules, check as checkRules, checkParadigm, morpheme } from './rules.js';
 import { parseData, analyse, checkAllophony } from './phonemics.js';
@@ -344,7 +344,7 @@ export function checkAnswer(q, answer) { return typeOf(q).check(q, answer); }
 // What a student on an online course is sent: the question without its answer. The server keeps the rest and marks.
 export function redact(q) {
   const base = { id: q.id, type: q.type, hidden: true, skills: skillsOf(q) };
-  if (q.type === 'tree') return { ...base, sentence: q.sentence, words: wordsOf(q.keys[0]) };
+  if (q.type === 'tree') return { ...base, sentence: q.sentence, words: wordsOf(q.keys[0]), ...(q.keys.some(hasMovement) ? { move: true } : {}) };
   if (q.type === 'symbol') return { ...base, name: SEGMENTS.get(q.sound).name };
   if (q.type === 'transcribe') return { ...base, word: q.word };
   if (q.type === 'sem-type') return { ...base, expression: q.expression };

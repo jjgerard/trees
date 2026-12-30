@@ -38,7 +38,7 @@ Everything a student answers has the same parts, so there is one question screen
 
 | Space | Question types that can be marked automatically | State |
 |---|---|---|
-| Syntax | Build a tree | Built. Movement is not marked |
+| Syntax | Build a tree, with movement | Built |
 | Phonetics | Symbol and description; natural class | Built |
 | | Transcribe a word (against the instructor's accepted answers) | New |
 | Phonology | Phonemes and allophones; rules; paradigms; syllables; stress; tone | Built |
@@ -80,8 +80,9 @@ owns the engines, the pages and the question format. The schema above is the agr
 | 3. Courses | Built, switched off (`COURSES`): publish, join, server marking. Needs setting up (`worker/README.md`) |
 | 4. Instructor | Done: builder, import, preview, gradebook, CSV |
 | 5. Student | Done: classes, due dates, progress, feedback, hand-in |
-| 6. Semantics | Done, without movement: types, truth, lambda expressions, composition |
-| Later | Movement marking, transcription audio, sign-in from a university LMS (LTI) |
+| 6. Semantics | Done: types, truth, lambda expressions, composition (including predicate abstraction) |
+| Movement | Done: traces and arrows are marked. Struck-out copies are not |
+| Later | Transcription audio, sign-in from a university LMS (LTI) |
 
 Checked by scripted walkthroughs as an instructor and a student (desktop and phone), not yet by real people.
 Decisions taken: courses are free; completion credit per skill, not percentages.

@@ -1,10 +1,11 @@
 // The Teaching area: your classes, practice by subject, building a course, and collecting results.
 // Trees are drawn in the tree editor beside the side panel; every other question has a page of its own.
+import { isTrace, withoutIndex } from './marking.js';
 import { TYPES, SUBJECTS, SKILLS, readQuestion, checkAnswer, titleOf, subjectOf, sentenceOf, keyProblems, newId } from './questions.js';
 import { readCourse, newCourse, copyCourse, shareable, merge, attempt, entry, isDone, weekDone, courseSkills, pack, unpack,
   handIn, handInText, readResults, gradebook, toCsv, importText, MAX_WEEKS, MAX_QUESTIONS } from './course.js';
 import { TEMPLATES } from './templates.js';
-import { wordsOf, toBracket, completeKey, withoutFullStop, SAMPLE, readAssignment } from './assignment.js';
+import { wordsOf, hasMovement, indexArrows, toBracket, completeKey, withoutFullStop, SAMPLE, readAssignment } from './assignment.js';
 import { assess, readDocx, findTrees } from './importer.js';
 import { widget } from './answer-ui.js';
 import { form } from './edit-ui.js';
@@ -347,7 +348,7 @@ function questionPage(root) {
       if (trees.length === 1) {
         const walk = n => { refs.push(n.ref); n.children.forEach(walk); };
         walk(trees[0]);
-        answer = { tree: toBracket(trees[0]) };
+        answer = { tree: toBracket(indexArrows(trees[0], TS.editor.arrows())) };
       } else answer = { pieces: trees.length };
     }
     const before = courseSkills(course, progress).filter(s => s.passed).map(s => s.id);
@@ -420,19 +421,22 @@ function float(r, next) {
   $('mk-float-next').onclick = () => go(next, { push: false });
 }
 
+const moves = q => (q.hidden ? !!q.move : q.keys.some(hasMovement));
 function openTree(q, saved, onSave) {
-  openWords(q.words || wordsOf(q.keys[0]), saved, onSave);
+  openWords(q.words || wordsOf(q.keys[0]), saved, onSave, moves(q));
 }
-function openWords(words, saved, onSave) {
+// traces and subscripts are not words of the sentence: they can be added where the question has movement
+function openWords(words, saved, onSave, movement) {
   const want = JSON.stringify([...words].sort());
   const allows = trees => {
     const have = [];
     let ok = true;
-    const walk = n => { if (n.word) { have.push(n.label); if (n.children.length) ok = false; } else n.children.forEach(walk); };
+    const walk = n => { if (n.word) { if (!(movement && isTrace(n.label))) have.push(movement ? withoutIndex(n.label) : n.label); if (n.children.length) ok = false; } else n.children.forEach(walk); };
     trees.forEach(walk);
     return ok && JSON.stringify(have.sort()) === want;
   };
   document.body.classList.add('tree-q');
+  document.body.classList.toggle('tree-move', !!movement);
   TS.editor.open({ saved, words, allows, onSave });
   editorOpen = true;
 }
@@ -709,7 +713,7 @@ function treePage(root) {
   $('mk-title').textContent = 'The correct answer';
   button(row(side), '← ' + course.title, () => go({ v: 'edit', id: course.id }), 'p-back');
   el('div', { className: 'p-sentence' }, side, sentence);
-  el('p', {}, side, 'Draw the tree a student should end up with: click a word, then a category, then a part. Join everything into one tree.');
+  el('p', {}, side, 'Draw the tree a student should end up with: click a word, then a category, then a part. Join everything into one tree. If something moves, put a t where it started, click the t, press ↷ Arrow, and click what moved.');
   const draftKey = `answer/${old?.id || view.todoId || 'new'}/${sentence}`;
   const start = view.key || old?.keys[0];
   const words = sentence.split(/\s+/);
@@ -728,7 +732,7 @@ function treePage(root) {
     const trees = TS.editor.trees();
     if (trees.length !== 1) return say(out, `There are ${trees.length} separate pieces. Join them into one tree first.`, 'fail');
     if (trees[0].word) return say(out, 'Build the tree over the words first.', 'fail');
-    const drawn = withoutFullStop(trees[0]);
+    const drawn = withoutFullStop(indexArrows(trees[0], TS.editor.arrows()));
     const full = completeKey(drawn);
     const use = tree => {
       const key = toBracket(tree);
@@ -772,7 +776,7 @@ function treePage(root) {
     finish(old ? [key, ...old.keys.slice(1).filter(k => k !== key)] : [key]);
   });
 
-  openWords(words, view.blank ? S.drafts[draftKey] : S.drafts[draftKey] || (start ? docFrom(start) : null), doc => { S.drafts[draftKey] = doc; save(); });
+  openWords(words, view.blank ? S.drafts[draftKey] : S.drafts[draftKey] || (start ? docFrom(start) : null), doc => { S.drafts[draftKey] = doc; save(); }, true);
 }
 
 // A bracketed answer laid out as a drawing to be changed.

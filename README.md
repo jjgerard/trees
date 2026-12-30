@@ -62,7 +62,8 @@ Everything here is marked automatically.
 - **Limits of link courses.** The answers travel inside the link, and results come from the student's browser, so treat
   them as practice or completion credit, not secure assessment. Online classes (switched off until set up, see
   `worker/README.md`) keep the answers on the server, mark there and fill the gradebook by themselves.
-- Teaching does not work from a downloaded copy. Movement in trees is not marked yet.
+- Teaching does not work from a downloaded copy. Movement is marked: students put `t` where something started and draw an
+  arrow (or give matching subscripts). Copy theory (struck-out copies) is not marked.
 
 The engines are plain modules with no page code: `marking.js` (trees), `rules.js`, `phonemics.js`, `prosody.js`,
 `tone.js`, `semantics.js`, with `questions.js` (every question type) and `course.js`; `npm test` runs their tests.

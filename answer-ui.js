@@ -6,6 +6,7 @@ import { ONSETS, STRESS_DEFAULT } from './prosody.js';
 import { syllablesOf, parseMelody, associate, write } from './tone.js';
 import { DRILL_INVENTORY } from './phon-problems.js';
 import { sentenceOf } from './questions.js';
+import { hasMovement } from './assignment.js';
 import { parse as parseFormula, show, showType, compose } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
 import { parseBracket } from './marking.js';
@@ -74,6 +75,8 @@ const WIDGETS = {
     el('li', {}, ol, 'Click a word.');
     el('li', {}, ol, 'Click a category letter (N, V, D…), then XP, X′ or X° to put that part above the word.');
     el('li', {}, ol, 'Drag one piece just under another to join them, until there is one tree. Then press Check.');
+    if (q.hidden ? q.move : q.keys.some(hasMovement)) el('p', { className: 'p-say' }, box,
+      'Something moves in this sentence. Press t (under Words & labels, on the left) to mark where it started, and build over the t like a word. To connect them, click the t, press the arrow button beside it, then click the word or phrase that moved.');
     return { get: () => null };                 // the page reads the drawing
   },
 

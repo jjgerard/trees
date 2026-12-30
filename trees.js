@@ -1542,7 +1542,10 @@ function wrapWith(kind, f, cat) {       // put a new piece directly above the no
 function clickTile(kind) {
   const id = selNodeId(), f = id !== null ? findNode(id) : null;
   const up = !!space;
-  if (f && !['word', 'trace', 'empty'].includes(kind) && (f.n.word || (up && !f.parent))) wrapWith(kind, f);
+  if (space && kind === 'trace' && (!f || f.n.word)) {   // a trace starts out beside the words, ready to be built on
+    const low = [...L.map.values()].reduce((a, n) => (!a || n.x > a.x ? n : a), null);
+    placeTile(kind, (bounds ? bounds.maxX : 0) + 50, low ? low.top : 0);
+  } else if (f && !['word', 'trace', 'empty'].includes(kind) && (f.n.word || (up && !f.parent))) wrapWith(kind, f);
   else if (f && !f.n.tri) {
     let made;
     edit(() => { made = makeTile(kind); f.n.children.push(made); sel = { kind: 'node', id: made.id }; });
@@ -1770,6 +1773,7 @@ function wordPieces(words, target) {      // the words of a sentence as loose pi
 function redraw() { sel = null; marks = null; lastKey = null; render(); refreshUI(); syncSource(); }
 const editorHooks = {
   trees: () => doc.roots.map(plainTree),
+  arrows: () => doc.arrows.map(a => [String(a.from), String(a.to)]),
   setMarks: m => { marks = m; render(); },
   // Any notation the text box takes (brackets, qtree, forest) -> plain trees, without drawing them.
   parse(src) {

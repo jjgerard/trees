@@ -367,7 +367,7 @@ body.tree-q #mk { display: flex; }
 #mk .pad { overflow-y: auto; }
 body.tree-q #right, body.tree-q #left, body.tree-q #empty, body.tree-q #photo-menu,
 body.tree-q #btn-newtree, body.tree-q #btn-export, body.tree-q #btn-photo-top, body.tree-q #btn-text, body.tree-q #examples,
-body.tree-q #parts [data-tile=tri], body.tree-q #parts [data-tile=word], body.tree-q #parts [data-tile=trace], body.tree-q #parts [data-tile=empty] { display: none !important; }
+body.tree-q #parts [data-tile=tri], body.tree-q #parts [data-tile=word], body.tree-q:not(.tree-move) #parts [data-tile=trace], body.tree-q #parts [data-tile=empty] { display: none !important; }
 
 @media (max-width: 900px) {
   body.tree-q #stage { order: -2; height: 52vh; }
