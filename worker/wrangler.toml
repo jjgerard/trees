@@ -29,10 +29,10 @@ MS_CLIENT_ID = "79a77ecf-6dc0-4d95-a6d3-619017e53864"                   # from t
 GOOGLE_CLIENT_ID = "232806205076-l7pn8as8o0s3et8h8jjhto47o4q73u70.apps.googleusercontent.com"               # from the Google Cloud OAuth client
 MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
 PAYPAL_ENV = "sandbox"              # "live" once tested
-PAYPAL_PLAN_LOW = ""                # printed by make-plan.mjs; a plan left empty is not offered
-PAYPAL_PLAN_MEDIUM = ""
-PAYPAL_PLAN_HIGH = ""
-PAYPAL_WEBHOOK_ID = ""
+PAYPAL_PLAN_LOW = "P-2P614890MS963415MNM2RCQQ"                # printed by make-plan.mjs; a plan left empty is not offered
+PAYPAL_PLAN_MEDIUM = "P-7PV570648G907572NNM2RCQY"
+PAYPAL_PLAN_HIGH = "P-6BP89308XN881440ANM2RCRI"
+PAYPAL_WEBHOOK_ID = "8JJ74636268089304"
 # secrets, set with `wrangler secret put`, never written here: MS_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, PAYPAL_CLIENT_ID, PAYPAL_SECRET, FREE_ACCOUNTS
 
 [[d1_databases]]
