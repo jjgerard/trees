@@ -4,532 +4,104 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=25">
+<meta name="description" content="Draw syntax trees, set out glossed examples and mark tree assignments, in your browser or on your phone.">
+<script>
+// Sign-in and PayPal send people back to this address, and old links point here: pass those straight to the studio.
+if (location.hash.length > 1 && !/^#(try|plans|phone)$/.test(location.hash) || /[?&](signin|paid|bought|join|token)=/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone)
+  location.replace('app.html' + location.search + location.hash);
+</script>
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#061e42">
+<style>
+  :root { --ink: #0e1725; --muted: #3d4b62; --panel: #f5f7fb; --line: #dde4ef; --accent: #0b5692; --band: #061e42; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  @media (max-width: 460px) { header a[href='#try'] { display: none; } header { gap: 12px; } }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.55 Arial, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); background: var(--panel); }
+  header, .hero { background: linear-gradient(162deg, #072a56 0%, #061e42 52%, #04162f 100%); color: #fff; }
+  header { padding: 10px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header .brand { font-weight: 800; margin-right: auto; }
+  header a { color: #fff; text-decoration: none; font-size: 14px; }
+  .hero { padding: 34px 18px 40px; text-align: center; }
+  h1, h2, h3 { letter-spacing: -.025em; }
+  h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0 auto 12px; max-width: 18em; }
+  .hero p { margin: 0 auto 22px; max-width: 34em; color: #dbe5f5; }
+  .btn { display: inline-block; background: var(--band); color: #fff; border: 1px solid var(--band); border-radius: 8px; padding: 10px 18px; font: 600 15px/1.2 inherit; text-decoration: none; cursor: pointer; }
+  .hero .btn, header .btn { background: #fff; color: var(--band); border-color: #fff; }
+  header .btn { padding: 7px 14px; }
+  .btn.quiet { background: #fff; color: var(--band); border-color: var(--line); }
+  main { max-width: 900px; margin: 0 auto; padding: 8px 18px 50px; }
+  section { padding-top: 26px; }
+  h2 { font-size: 22px; margin: 0 0 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 17px; }
+  .card p, .card ul { margin: 0; color: var(--muted); }
+  .card ul { padding-left: 20px; }
+  .card .btn { margin-top: auto; align-self: flex-start; }
+  .price { font-size: 15px; color: var(--ink); font-weight: 700; }
+  label { display: block; font-size: 14px; color: var(--muted); }
+  input { width: 100%; font: 16px ui-monospace, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  #drawing { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; padding: 12px; overflow-x: auto; text-align: center; min-height: 80px; }
+  #drawing text { font: 17px "Times New Roman", Times, serif; fill: #000; }
+  #drawing text.word { font-style: italic; }
+  #drawing path { stroke: #000; stroke-width: 1; fill: none; }
+  footer { color: var(--muted); font-size: 14px; margin-top: 34px; }
+  a { color: var(--accent); }
+</style>
 </head>
-<body class="no-photo">
-<script>if (location.hash === '#gloss') document.body.classList.add('gloss-tab');
-else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document.body.classList.add('mark-tab');</script>
-<div id="app">
-
-  <header id="bar">
-    <div class="bar-row" id="bar-1">
-      <span class="brand">Tree studio</span>
-      <span class="seg" id="seg-tab" title="Switch between drawing trees and setting out glossed examples">
-        <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button><button data-tab="mark" id="tab-mark" hidden>Marking</button>
-      </span>
-      <button class="tool mini tree-only" id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶<span class="wide"> Undo</span></button>
-      <button class="tool mini tree-only" id="btn-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷<span class="wide"> Redo</span></button>
-      <button class="tool mini tree-only" id="btn-newtree" title="Clear the page and start again">New</button>
-      <span class="spacer"></span>
-      <button class="tool strong tree-only" id="btn-export">Export…</button>
-      <button class="tool tree-only" id="btn-help"><span class="wide">Help</span><span class="q">?</span></button>
-      <button class="tool mini gloss-only" id="g-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶<span class="wide"> Undo</span></button>
-      <button class="tool mini gloss-only" id="g-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷<span class="wide"> Redo</span></button>
-      <button class="tool mini gloss-only" id="g-new" title="Clear the page and start again">New</button>
-      <button class="tool strong gloss-only" id="g-export">Export…</button>
-      <button class="tool gloss-only" id="g-help"><span class="wide">Help</span><span class="q">?</span></button>
-      <a class="tool" id="btn-about" href="about.html" title="What this is, and what happens to photos">About</a>
-    </div>
-    <div class="bar-row" id="bar-2">
-      <button class="tool gloss-only" id="g-photo" hidden title="Take or upload a photo of glossed examples and turn them into text here">📷 Photo</button>
-      <input type="file" id="g-photo-file" accept="image/*" hidden>
-      <button class="tool gloss-only" id="g-text" aria-pressed="false" title="Show or hide the LaTeX box: copy the examples out, or paste \gll in">{ } LaTeX</button>
-      <select class="tool gloss-only" id="g-examples" title="Load an example">
-        <option value="">Examples…</option>
-      </select>
-      <button class="tool tree-only" id="btn-photo-top" hidden title="Take or upload a photo of a hand-drawn tree and turn it into a tree here">📷 Photo</button>
-      <button class="tool tree-only" id="btn-text" aria-pressed="false" title="Show or hide the text box: paste or copy brackets / LaTeX">{ } LaTeX<span class="wide"> / text</span></button>
-      <button class="tool strong tree-only" id="btn-to-assign" hidden title="Add this tree to the assignment you are making">✓ Add to assignment</button>
-      <select class="tool tree-only" id="examples" title="Load an example tree">
-        <option value="">Examples…</option>
-      </select>
-    </div>
-    <div id="photo-menu" hidden>
-      <button id="pm-cam">📷 Take a photo</button>
-      <button id="pm-lib">🖼 Choose from library</button>
-    </div>
-  </header>
-
-  <div id="main">
-
-    <!-- ===== far left: the parts shelf ===== -->
-    <aside id="parts">
-      <div class="head">Parts <button class="small keys-btn" id="btn-keys" title="Keyboard shortcuts (or press ?)">⌨ Keys</button></div>
-      <div class="pad">
-        <div class="gt">Category</div>
-        <div id="cats" class="chips"></div>
-        <input type="text" id="p-cat" spellcheck="false" autocomplete="off" maxlength="12" title="Type any category, e.g. Neg, Asp, Foc">
-        <div class="gt">Phrase pieces</div>
-        <div class="tiles">
-          <div class="tile" data-tile="xp" title="Phrase (XP)"></div>
-          <div class="tile" data-tile="xbar" title="Intermediate projection (X′)"></div>
-          <div class="tile" data-tile="head" title="Head (X⁰)"></div>
-          <div class="tile" data-tile="tri" title="Phrase abbreviated with a triangle"></div>
-        </div>
-        <label class="inl"><input type="checkbox" id="p-zero"> write heads as X⁰</label>
-        <div class="gt">Words &amp; labels</div>
-        <div class="tiles">
-          <div class="tile word" data-tile="word" title="A word (terminal)">word</div>
-          <div class="tile" data-tile="label" title="A bare label you type yourself">label</div>
-          <div class="tile word" data-tile="trace" title="A trace">t</div>
-          <div class="tile word" data-tile="empty" title="An empty category">∅</div>
-        </div>
-        <div class="muted">Drag a piece just under another one to hang it there, or just above a top node to become its parent. Drag a category chip onto a node to rename it. Drag a piece back onto this shelf to put it away. Click a piece to add it under the selected node.</div>
-      </div>
-    </aside>
-
-    <!-- ===== left: the tree as text (toggled from the top bar) ===== -->
-    <aside id="left" hidden>
-      <div class="head">Tree as text <small>type or paste, the tree follows</small><button class="small close-pop" id="btn-text-close">Done</button></div>
-      <div class="pad">
-        <div class="row">
-          <span class="seg" id="seg-fmt" title="How the tree is written in the box below. Brackets, qtree and forest can be pasted in. forest and TikZ carry movement arrows; TikZ also keeps every position exactly (output only).">
-            <button data-fmt="bracket">Brackets</button><button data-fmt="qtree">qtree</button><button data-fmt="forest">forest</button><button data-fmt="tikz">TikZ</button>
-          </span>
-          <button class="small" id="btn-copy" title="Copy the text">Copy</button>
-        </div>
-        <div class="row" id="photo-row" hidden>
-          <button class="small" id="btn-photo" title="Take or upload a photo of a hand-drawn tree and turn it into a tree here">📷 From a photo</button>
-          <input type="file" id="photo-file" accept="image/*" hidden>
-          <input type="file" id="photo-cam" accept="image/*" capture="environment" hidden>
-          <small id="photo-note">Sent to an AI reader, not stored. Check the result: handwriting gets misread.</small>
-        </div>
-        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"
-          placeholder="Paste a labelled bracketing, e.g.&#10;[S [NP [N Pat]] [VP [V sleeps]]]&#10;&#10;or LaTeX, e.g.&#10;\Tree [.S [.NP [.N Pat ] ] [.VP [.V sleeps ] ] ]"></textarea>
-        <div id="err" role="status"></div>
-        <details id="cheat">
-          <summary>What can go in a label</summary>
-          <table>
-            <tr><td><code>NP_i</code> <code>NP_{ij}</code></td><td>subscript</td></tr>
-            <tr><td><code>T^0</code> <code>XP^{max}</code></td><td>superscript</td></tr>
-            <tr><td><code>V'</code></td><td>prime: V′ (can be turned off)</td></tr>
-            <tr><td><code>\emph{x}</code> <code>\textbf{x}</code></td><td>italic, bold</td></tr>
-            <tr><td><code>\sout{t}</code></td><td>crossed out</td></tr>
-            <tr><td><code>\emptyset \phi \theta \rightarrow</code></td><td>symbols (∅ φ θ →, and most Greek)</td></tr>
-            <tr><td><code>{two words}</code></td><td>one label or word with a space in it</td></tr>
-            <tr><td><code>\roof</code></td><td>first thing in a node: triangle over everything below it</td></tr>
-          </table>
-          <p>Words are anything in a node that isn’t a bracket: <code>[N dog]</code>. LaTeX <code>\edge[roof];</code>
-          and <code>\Tree</code>, <code>\begin{forest}</code> wrappers are understood.</p>
-        </details>
-      </div>
-    </aside>
-
-    <!-- ===== middle: the drawing ===== -->
-    <section id="stage">
-      <div id="modebar">
-        <span class="seg" id="seg-mode" title="Build: dragging pulls a piece off and joins it somewhere else. Nudge: dragging only slides it on the page (hold Shift to slide just that node).">
-          <button data-mode="build">Build</button><button data-mode="nudge">Nudge</button>
-        </span>
-      </div>
-      <div id="nodebar" hidden>
-        <button id="nb-up" class="add" title="Add a node above this one">＋ Above</button>
-        <button id="nb-down" class="add" title="Add a node below this one">＋ Below</button>
-        <span id="nb-parts" hidden></span>
-        <button id="nb-arrow" title="Movement arrow: then click the node it moved to (or drag the green dot on the node)">↷ Arrow</button>
-        <button id="nb-del" class="danger" title="Delete this node and everything under it (Delete key)">✕ Delete</button>
-        <button id="nb-keep" title="Delete just this node; the nodes under it move up into its place">Delete, keep below</button>
-      </div>
-      <div id="empty">Drag a part onto the page, or just click it.</div>
-      <div id="view">
-        <button id="btn-zoom-out" title="Zoom out">−</button>
-        <button id="btn-zoom-in" title="Zoom in">+</button>
-        <button id="btn-fit" title="Fit the whole tree on screen">Fit</button>
-      </div>
-      <div id="hint"></div>
-      <div id="mk-float">
-        <div id="mk-float-say" role="status" hidden></div>
-        <button id="mk-float-check">Check</button><button id="mk-float-next" hidden>Next →</button>
-      </div>
-      <svg id="board" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" class="grid-line"/></pattern>
-        </defs>
-        <g id="world">
-          <g id="layer-paper"></g>
-          <g id="layer-tree"></g>
-          <g id="layer-over"></g>
-        </g>
-      </svg>
-      <input id="edit" type="text" spellcheck="false" autocomplete="off" hidden>
-    </section>
-
-    <!-- ===== right: inspector and styles ===== -->
-    <!-- ===== the Marking tab's panel (the drawing beside it is the tree editor) ===== -->
-    <aside id="mk">
-      <div class="head" id="mk-title">Marking</div>
-      <div class="pad">
-        <details>
-          <summary>Assignments</summary>
-          <div class="btns"><button id="mk-open">Open an assignment file…</button><button id="mk-sample">Practice sentences</button></div>
-          <input type="file" id="mk-file" accept=".json,application/json" hidden>
-        </details>
-        <details id="mk-teach">
-          <summary>Make an assignment (teachers)</summary>
-          <p class="muted">For each sentence: type it, build its tree on the Trees tab (click a word, then a part, to put the part above it), and add it.
-            Students get the words, not the tree. This is for practice: the answers travel inside the file or link, so someone determined can read them.</p>
-          <label class="f">Title <input type="text" id="mk-make-title" maxlength="120" placeholder="Week 3: PP attachment"></label>
-          <label class="f">Sentences needed to pass a skill <select id="mk-make-need"><option>1</option><option selected>2</option><option>3</option></select></label>
-          <details id="mk-import">
-            <summary>Import an existing module</summary>
-            <p class="muted">Paste your answer trees (bracketed, or LaTeX qtree / forest, with any text around them), or a list of sentences.
-              Or choose files: Word, text, LaTeX, assignment files, or pictures of drawn trees (screenshots work).</p>
-            <textarea id="mk-paste" rows="4" placeholder="[IP [NP [N' [N Kim]]] [I' [I will] [VP [V' [V sleep]]]]]"></textarea>
-            <div class="btns"><button class="strong" id="mk-paste-go">Import this text</button><button id="mk-files-go">Choose files…</button></div>
-            <input type="file" id="mk-files" multiple accept=".docx,.txt,.tex,.md,.json,.pdf,image/*" hidden>
-            <div id="mk-import-say" role="status" hidden></div>
-            <div class="btns"><button id="mk-fill-all" hidden></button><button id="mk-discard-all" hidden>Discard all waiting</button></div>
-            <ul id="mk-inbox"></ul>
-          </details>
-          <label class="f">A new sentence <input type="text" id="mk-type" maxlength="200" placeholder="Kim will see the dog"></label>
-          <div class="btns"><button class="strong" id="mk-start">Build its tree →</button><button id="mk-add">+ Add the tree on the Trees tab</button></div>
-          <div id="mk-error" role="alert" hidden></div>
-          <ol id="mk-make-list"></ol>
-          <div class="btns"><button id="mk-unremove" hidden>Undo remove</button><button id="mk-load" title="Copy the open assignment (for example, one from a file) into this list">Edit the open assignment</button></div>
-          <p class="muted" id="mk-short" hidden></p>
-          <div class="btns"><button id="mk-download">Download file</button><button id="mk-link">Copy link</button><button id="mk-try">Try it</button></div>
-        </details>
-        <div id="mk-nav"></div>
-        <div id="mk-sentence"></div>
-        <div class="muted">Click a word, then a part, to put the part above it. Drag pieces together to join them. Then press Check.</div>
-        <div class="btns"><button class="strong" id="mk-check">Check</button><button id="mk-restart">Start again</button></div>
-        <div id="mk-result" class="res" role="status" hidden></div>
-        <div class="muted" id="mk-count"></div>
-        <section id="mk-ledger">
-          <h4 id="mk-skills-head">Your skills</h4>
-          <ul id="mk-skills"></ul>
-          <div class="muted" id="mk-skills-note"></div>
-          <label class="f">Your name (for your teacher) <input type="text" id="mk-name" maxlength="60" autocomplete="off"></label>
-          <div class="btns"><button id="mk-copy">Copy my results</button><button id="mk-reset" title="Before someone else uses this computer">Clear my record</button></div>
-          <textarea id="mk-report" rows="8" readonly hidden></textarea>
-        </section>
-      </div>
-    </aside>
-
-    <aside id="right">
-      <div class="scroll">
-
-        <section class="card" id="sec-sel">
-          <h4>Selection</h4>
-
-          <div id="sel-none" class="muted">Click a node to select it. Drag it to pull it off and join it somewhere else (<b>Build</b>) or just slide it (<b>Nudge</b>); either way everything under it comes along. Double-click to retype it.</div>
-
-          <div id="sel-node" hidden>
-            <label class="f">Label <input type="text" id="n-label" spellcheck="false"></label>
-            <label class="f" id="f-words" hidden>Words under the triangle <input type="text" id="n-words" spellcheck="false"></label>
-            <div class="btns">
-              <button id="b-child" title="Add a daughter (Tab or F1)">+ Daughter</button>
-              <button id="b-after" title="Add a sister to the right (Enter)">+ Sister →</button>
-              <button id="b-before" title="Add a sister to the left (Shift+Enter)">← Sister +</button>
-              <button id="b-wrap" title="Put a new node above this one (Shift+Tab or F2)">Wrap in parent</button>
-            </div>
-            <div class="btns">
-              <button class="tog" id="b-tri" title="Triangle: hide the structure below and show just the words">△ Triangle</button>
-              <button class="tog" id="b-cross" title="Cross the text out">S̶ Cross out</button>
-              <button class="tog" id="b-word" title="Style this terminal as a word (italic, if words are italic)">Word</button>
-              <button class="tog" id="b-bold"><b>B</b></button>
-              <button class="tog" id="b-italic"><i>I</i></button>
-              <input type="color" id="n-color" title="Colour of this node's text">
-              <label class="inl" title="Font size of this node, in pt (empty = default)">pt <input type="number" id="n-size" min="4" max="96" step="0.5" placeholder="auto"></label>
-            </div>
-            <div class="btns">
-              <button class="strong" id="b-arrow" title="Draw a movement arrow from this node (the trace) to the node it moved to">↷ Movement arrow from here</button>
-            </div>
-            <div class="btns">
-              <button id="b-dup" title="Copy this node and everything under it onto the page">Duplicate</button>
-              <button id="b-reset" title="Put this node and its subtree back where the layout wants it">Reset position</button>
-              <button id="b-del" title="Delete this node; its daughters move up into its place">Delete node</button>
-              <button id="b-delsub" title="Delete this node and everything under it (Delete)">Delete subtree</button>
-            </div>
-          </div>
-
-          <div id="sel-arrow" hidden>
-            <label class="f">Text on the arrow <input type="text" id="a-label" spellcheck="false" placeholder="(none)"></label>
-            <label class="f">Depth <input type="range" id="a-depth" min="6" max="120" step="1"></label>
-            <div class="btns">
-              <label class="inl"><input type="checkbox" id="a-dash"> dashed</label>
-              <input type="color" id="a-color" title="Colour of this arrow">
-              <button id="a-swap">Reverse</button>
-              <button id="a-del">Delete arrow</button>
-            </div>
-            <div class="muted">Drag the round handle to change how far down it swings.</div>
-          </div>
-        </section>
-
-        <section class="card">
-          <h4>Labels <small>(category nodes)</small></h4>
-          <div class="grid2">
-            <label class="f span2">Font <input type="text" list="fonts" data-opt="lab.family" spellcheck="false"></label>
-            <label class="f">Size (pt) <input type="number" data-opt="lab.size" min="4" max="96" step="0.5"></label>
-            <label class="f">Colour <input type="color" data-opt="lab.color"></label>
-            <label class="inl"><input type="checkbox" data-opt="lab.bold"> <b>bold</b></label>
-            <label class="inl"><input type="checkbox" data-opt="lab.italic"> <i>italic</i></label>
-          </div>
-        </section>
-
-        <section class="card">
-          <h4>Words <small>(terminals)</small></h4>
-          <div class="grid2">
-            <label class="f span2">Font <input type="text" list="fonts" data-opt="word.family" spellcheck="false"></label>
-            <label class="f">Size (pt) <input type="number" data-opt="word.size" min="4" max="96" step="0.5"></label>
-            <label class="f">Colour <input type="color" data-opt="word.color"></label>
-            <label class="inl"><input type="checkbox" data-opt="word.bold"> <b>bold</b></label>
-            <label class="inl"><input type="checkbox" data-opt="word.italic"> <i>italic</i></label>
-            <label class="f span2">Which nodes are words
-              <select data-opt="wordMode">
-                <option value="auto">Bare words in the text</option>
-                <option value="all">Every terminal node</option>
-                <option value="none">None (all terminals as labels)</option>
-              </select>
-            </label>
-          </div>
-          <div class="grid2">
-            <label class="inl span2"><input type="checkbox" data-opt="prime"> Turn <code>'</code> into a prime (V′)</label>
-            <label class="f span2">Subscript / superscript size <input type="number" data-opt="subScale" min="0.4" max="1" step="0.05"></label>
-          </div>
-          <datalist id="fonts"></datalist>
-          <div class="muted">A font is used only if it is installed on the computer that opens the file. Type any installed font’s name.</div>
-        </section>
-
-        <section class="card">
-          <h4>Lines &amp; spacing</h4>
-          <div class="grid2">
-            <label class="f">Line width (pt) <input type="number" data-opt="line.width" min="0.1" max="6" step="0.1"></label>
-            <label class="f">Line colour <input type="color" data-opt="line.color"></label>
-            <label class="f">Gap from text (pt) <input type="number" data-opt="line.gap" min="0" max="20" step="0.5"></label>
-            <label class="inl"><input type="checkbox" data-opt="line.dash"> dashed lines</label>
-            <label class="f">Level height (pt) <input type="number" data-opt="vgap" min="14" max="200" step="1"></label>
-            <label class="f">Space between sisters (pt) <input type="number" data-opt="hgap" min="0" max="120" step="1"></label>
-            <label class="inl span2"><input type="checkbox" data-opt="alignTerm"> Put all words on the bottom line</label>
-            <label class="inl span2"><input type="checkbox" data-opt="triFill"> Shade triangles</label>
-          </div>
-          <div class="btns"><button id="b-resetall">Reset every moved node</button></div>
-        </section>
-
-        <section class="card">
-          <h4>Movement arrows</h4>
-          <div class="grid2">
-            <label class="f">Width (pt) <input type="number" data-opt="arrow.width" min="0.1" max="6" step="0.1"></label>
-            <label class="f">Colour <input type="color" data-opt="arrow.color"></label>
-            <label class="f">Arrowhead (pt) <input type="number" data-opt="arrow.head" min="2" max="30" step="0.5"></label>
-          </div>
-        </section>
-
-        <section class="card">
-          <h4>Page</h4>
-          <div class="grid2">
-            <label class="f">Margin (pt) <input type="number" data-opt="margin" min="0" max="100" step="1"></label>
-            <label class="f">Background <input type="color" data-opt="bg"></label>
-            <label class="inl span2"><input type="checkbox" data-opt="transparent"> Transparent background in exports</label>
-          </div>
-        </section>
-
-      </div>
-    </aside>
-
-  </div>
-
-  <!-- ===== the Glosses tab ===== -->
-  <div id="g-page">
-    <aside id="g-left">
-      <div class="head">Examples <small>words separated by spaces</small></div>
-      <div class="pad">
-        <div id="g-list"></div>
-        <div class="btns"><button class="strong" id="g-add">+ Add example</button></div>
-        <div class="muted">Type the example and its gloss with a space between words: each word of the example lines up with the item of the gloss under it.
-          Hyphens and dots stay inside a word. Put <code>{two words}</code> in braces to give one gloss item that contains a space.
-          Capitals such as <code>3SG</code> and <code>PST</code> become small caps. <code>\emph{x}</code> and <code>\textbf{x}</code> work.</div>
-        <div class="muted" id="g-photo-note" hidden>📷 A photo is sent to an AI reader, not stored. Handwriting gets misread, and the word-by-word pairing can slip, so check each example.</div>
-      </div>
-    </aside>
-
-    <aside id="g-latex" hidden>
-      <div class="head">LaTeX <small>type or paste, the page follows</small><button class="small close-pop" id="g-text-close">Done</button></div>
-      <div class="pad">
-        <div class="row">
-          <label class="inl">Package
-            <select id="g-pkg">
-              <option value="gb4e">gb4e</option>
-              <option value="linguex">linguex</option>
-              <option value="expex">expex</option>
-              <option value="plain">No package (tabular)</option>
-            </select>
-          </label>
-          <button class="small" id="g-copy">Copy</button>
-        </div>
-        <textarea id="g-out" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste \gll … \\ … \\ \trans … (gb4e, linguex) or \gla … // \glb … // (expex) and the examples appear."></textarea>
-        <div id="g-err" role="status"></div>
-      </div>
-    </aside>
-
-    <section id="g-stage">
-      <div id="g-empty">Type an example, or choose one from <b>Examples…</b>.</div>
-      <div id="g-paper"></div>
-    </section>
-
-    <aside id="g-right">
-      <div class="scroll">
-        <section class="card">
-          <h4>Numbering</h4>
-          <div class="grid2">
-            <label class="f span2">Number the examples
-              <select data-g="numbering">
-                <option value="each">(1) (2) (3)…, one number each</option>
-                <option value="group">One number, then a. b. c.</option>
-                <option value="none">No numbers</option>
-              </select>
-            </label>
-            <label class="f">First number <input type="number" data-g="start" min="1" max="999" step="1"></label>
-          </div>
-        </section>
-
-        <section class="card">
-          <h4>Type</h4>
-          <div class="grid2">
-            <label class="f span2">Font <input type="text" list="fonts" data-g="family" spellcheck="false"></label>
-            <label class="f">Example (pt) <input type="number" data-g="size" min="4" max="60" step="0.5"></label>
-            <label class="f">Gloss (pt) <input type="number" data-g="gsize" min="4" max="60" step="0.5"></label>
-            <label class="f">Translation (pt) <input type="number" data-g="tsize" min="4" max="60" step="0.5"></label>
-            <label class="f">Quote marks
-              <select data-g="quotes"><option value="single">‘single’</option><option value="double">“double”</option><option value="none">none</option></select>
-            </label>
-            <label class="inl"><input type="checkbox" data-g="italic"> <i>italic</i> example line</label>
-            <label class="inl"><input type="checkbox" data-g="sc"> small caps for CAPITALS in the gloss</label>
-          </div>
-        </section>
-
-        <section class="card">
-          <h4>Spacing</h4>
-          <div class="grid2">
-            <label class="f">Between words (pt) <input type="number" data-g="gap" min="0" max="60" step="1"></label>
-            <label class="f">Wrap at (pt, 0 = never) <input type="number" data-g="wrap" min="0" max="2000" step="10"></label>
-            <label class="f">Margin (pt) <input type="number" data-g="margin" min="0" max="100" step="1"></label>
-            <label class="inl"><input type="checkbox" data-g="transparent"> Transparent background</label>
-          </div>
-        </section>
-      </div>
-    </aside>
-  </div>
+<body>
+<header>
+  <span class="brand">Tree studio</span>
+  <a href="#try">Try it</a><a href="#plans">Plans</a><a href="about.html">About</a>
+  <a class="btn" href="app.html">Open the studio</a>
+</header>
+<div class="hero">
+  <h1>Syntax trees, glossed examples and marking, in one place</h1>
+  <p>Drag parts to build a tree, set out glossed examples, and have tree assignments marked for you. Drawing and marking are free, with no account.</p>
+  <a class="btn" href="app.html">Open the studio</a>
 </div>
-
-<div id="toast"></div>
-<div id="print-host"></div>
-
-<dialog id="dlg-export">
-  <h3>Export</h3>
-  <p class="muted">What you see inside the pale page edge is what is exported. Sizes are real: 12&nbsp;pt text is 12&nbsp;pt in the file.</p>
-  <div class="btns col">
-    <button class="strong" id="x-svg">SVG <small>(vector; opens in Inkscape, Illustrator, Word, Keynote…)</small></button>
-    <div class="btns">
-      <button class="strong" id="x-png">PNG</button>
-      <label class="inl">at <select id="x-dpi"><option>150</option><option selected>300</option><option>600</option></select> dpi</label>
+<main>
+  <section id="try">
+    <h2>Try it</h2>
+    <label for="brackets">Type a sentence in brackets and watch the tree draw itself</label>
+    <input id="brackets" value="[TP [DP [D the] [NP [N cat]]] [T' [T will] [VP [V sleep]]]]" spellcheck="false" autocapitalize="off" autocomplete="off">
+    <div id="drawing" aria-live="polite"></div>
+    <div class="cards">
+      <div class="card"><h3>Trees</h3><p>Build by dragging, or paste brackets or LaTeX. Export a picture or code.</p><a class="btn quiet" href="app.html">Draw a tree</a></div>
+      <div class="card"><h3>Glosses</h3><p>Words lined up over their glosses, with a translation.</p><a class="btn quiet" href="app.html#gloss">Set out an example</a></div>
+      <div class="card"><h3>Marking</h3><p>Set an assignment, mark the answers, see which skills need work.</p><a class="btn quiet" href="app.html#mark">Try marking</a></div>
     </div>
-    <button class="strong" id="x-tex">TikZ <small>(.tex: compiles on its own, keeps positions and arrows)</small></button>
-    <button class="strong" id="x-pdf">Print / save as PDF <small>(vector; choose “Save as PDF”)</small></button>
-    <hr>
-    <button id="x-json">Save this tree as a file <small>(.json, keeps positions, arrows and styles)</small></button>
-    <button id="x-open">Open a saved tree…</button>
-    <input type="file" id="x-file" accept=".json,application/json" hidden>
-  </div>
-  <p class="muted" id="x-note">Text is saved as text, in the fonts you chose, so open the SVG on a computer that has them (or convert to outlines in your graphics program). The PNG and PDF are made with this computer’s fonts and are safe to send.</p>
-  <form method="dialog" class="end"><button>Close</button></form>
-</dialog>
+  </section>
 
-<dialog id="dlg-keys">
-  <h3 tabindex="-1" autofocus>Keyboard shortcuts</h3>
-  <p class="muted">Click a node first (or press any arrow key to start at the top). They work whenever you are not typing in a box.</p>
-  <table class="keys">
-    <tr><th colspan="2">Move around the tree</th></tr>
-    <tr><td><kbd>↑</kbd></td><td>to the mother</td></tr>
-    <tr><td><kbd>↓</kbd></td><td>to the first daughter</td></tr>
-    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>to the sister on the left / right</td></tr>
-    <tr><th colspan="2">Build</th></tr>
-    <tr><td><kbd>Tab</kbd> or <kbd>F1</kbd></td><td>new daughter (node down)</td></tr>
-    <tr><td><kbd>Shift</kbd>+<kbd>Tab</kbd> or <kbd>F2</kbd></td><td>new mother above (node up)</td></tr>
-    <tr><td><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>new sister on the right / left</td></tr>
-    <tr><td><kbd>Delete</kbd> / <kbd>Shift</kbd>+<kbd>Delete</kbd></td><td>delete it and what is under it / delete only it</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>duplicate</td></tr>
-    <tr><td colspan="2">On the <b>Marking</b> tab, <kbd>Tab</kbd> moves around the page as usual: use <kbd>F1</kbd> and <kbd>F2</kbd>.</td></tr>
-    <tr><th colspan="2">Change it</th></tr>
-    <tr><td><kbd>R</kbd> or double-click</td><td>retype the label</td></tr>
-    <tr><td><kbd>T</kbd></td><td>triangle on / off</td></tr>
-    <tr><td><kbd>X</kbd></td><td>cross out on / off</td></tr>
-    <tr><td><kbd>W</kbd></td><td>style as a word on / off</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>I</kbd></td><td>bold / italic</td></tr>
-    <tr><td><kbd>A</kbd></td><td>movement arrow from it (then click where it moved to)</td></tr>
-    <tr><td><kbd>Alt</kbd>+arrows</td><td>nudge by 1 pt (<kbd>Shift</kbd>: 5 pt)</td></tr>
-    <tr><th colspan="2">Page</th></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>undo / redo</td></tr>
-    <tr><td><kbd>M</kbd></td><td>switch between Build and Nudge</td></tr>
-    <tr><td><kbd>0</kbd> <kbd>+</kbd> <kbd>-</kbd></td><td>fit / zoom in / zoom out</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>deselect, or cancel an arrow</td></tr>
-    <tr><td><kbd>?</kbd></td><td>this list</td></tr>
-  </table>
-  <p class="muted">When you are retyping a label: <kbd>Enter</kbd> finishes, <kbd>Tab</kbd> finishes and adds a daughter, <kbd>Esc</kbd> cancels.</p>
-  <form method="dialog" class="end"><button>Close</button></form>
-</dialog>
-
-<dialog id="dlg-help">
-  <h3>How the tree studio works</h3>
-  <p><b>Or paste a tree.</b> Open <b>{ } LaTeX / text</b>, then paste a labelled bracketing (<code>[S [NP …] [VP …]]</code>) or LaTeX (<code>\Tree [.S …]</code>, qtree or forest) in there. The tree is drawn as you type. The box also follows anything you do on the drawing, in the format you pick, ready to copy into a paper.</p>
-  <p><b>Build.</b> Drag pieces from <b>Parts</b> onto the page (XP, X′, X⁰, a triangle, words, labels, and a category chip to rename a node). Drop a piece just under another to hang it there, or just above a top node to become its parent; drag a node away to pull it off; drag a piece onto the Parts shelf to put it away. In <b>Nudge</b> mode (top of the page) dragging only slides a node on the page, to fine-tune spacing; hold Shift to slide just that node.</p>
-  <p><b>Edit by hand.</b> Click a node to select it. <b>Double-click</b> to retype it. The keyboard does most of it: arrows walk the tree, <b>Tab</b> / <b>F1</b> adds a daughter, <b>Shift+Tab</b> / <b>F2</b> a mother, <b>Enter</b> a sister, <b>Delete</b> removes it. Press <b>?</b> for the full list. Pieces you moved keep their place when you edit the text.</p>
-  <p><b>Triangles</b> collapse a phrase to its words. <b>Movement arrows</b>: select the trace, then drag the small green dot beside it onto the node it moved to. (Or press <i>↷ Arrow</i> on the bar next to the node and click the target.) Drag the round handle on an arrow to change how far it swings.</p>
-  <p><b>Type.</b> Fonts, sizes, bold/italic and colour are separate for labels and for words, and any node can override them. Labels take <code>_i</code>, <code>^0</code>, <code>V'</code> → V′, <code>\emph{…}</code>, <code>\sout{…}</code> and Greek like <code>\phi</code>.</p>
-  <p><b>View.</b> Drag the background or scroll to pan; Ctrl/⌘ + scroll or pinch to zoom; <b>Fit</b> brings everything back.</p>
-  <p><b>Out.</b> <b>Export</b> gives SVG, PNG, or PDF (via print). The text box gives brackets, qtree and forest. Positions you dragged and arrows are in the pictures but can’t be written in qtree or forest, which place everything themselves.</p>
-  <p><b>Glossed examples</b> (interlinear text) are on the <b>Glosses</b> tab at the top.</p>
-  <p><b>Practice with marking.</b> On the <b>Marking</b> tab you build the tree for a given sentence and press <b>Check</b>.</p>
-  <p>Everything is saved in this browser. <a href="about.html">About this tool, and what happens to photos</a>.</p>
-  <form method="dialog" class="end"><button>Got it</button></form>
-</dialog>
-
-
-<dialog id="dlg-gexport">
-  <h3>Export</h3>
-  <p class="muted">What you see on the white page is what is exported. Sizes are real: 12&nbsp;pt text is 12&nbsp;pt in the file.</p>
-  <div class="btns col">
-    <button class="strong" id="gx-svg">SVG <small>(vector; opens in Inkscape, Illustrator, Word, Keynote…)</small></button>
-    <div class="btns">
-      <button class="strong" id="gx-png">PNG</button>
-      <label class="inl">at <select id="gx-dpi"><option>150</option><option selected>300</option><option>600</option></select> dpi</label>
+  <section id="plans">
+    <h2>Plans</h2>
+    <p>Paid plans add <b>photo to tree</b>: take a picture of a hand-drawn tree or a glossed example and get it back ready to edit.</p>
+    <p id="not-yet"><b>Paid plans are not on sale yet.</b></p>
+    <div class="cards">
+      <div class="card"><h3>Free</h3><p class="price">£0, no account</p><ul><li>Trees and glosses</li><li>Automatic marking</li><li>No photo reading</li></ul><a class="btn quiet" href="app.html">Start now</a></div>
+      <div class="card"><h3>For yourself</h3><p>Photo reading, paid monthly. Cancel at any time.</p><ul>
+        <li>30 photos: <span class="price" data-price="low">£2.50 a month</span></li>
+        <li>150 photos: <span class="price" data-price="medium">£6 a month</span></li>
+        <li>400 photos: <span class="price" data-price="high">£15 a month</span></li></ul><a class="btn account" href="app.html?account=1" hidden>Sign in to choose</a></div>
+      <div class="card"><h3>Pay per photo</h3><p>No subscription.</p><p class="price" data-price="pack">25 photos for £3</p><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
+      <div class="card"><h3>For teaching</h3><p>One payment for a six-month semester. Your students pay nothing.</p><ul>
+        <li>30 students, 300 photos: <span class="price" data-price="class30">£15</span></li>
+        <li>60 students, 600 photos: <span class="price" data-price="class60">£30</span></li></ul><a class="btn account" href="app.html?account=1" hidden>Sign in to buy</a></div>
     </div>
-    <button class="strong" id="gx-tex">LaTeX document <small>(.tex, in the package chosen; compile with xelatex or lualatex for IPA)</small></button>
-    <button class="strong" id="gx-pdf">Print / save as PDF <small>(vector; choose “Save as PDF”)</small></button>
-    <hr>
-    <button id="gx-json">Save these examples as a file <small>(.json)</small></button>
-    <button id="gx-open">Open saved examples…</button>
-    <input type="file" id="gx-file" accept=".json,application/json" hidden>
-  </div>
-  <form method="dialog" class="end"><button>Close</button></form>
-</dialog>
+  </section>
 
-<dialog id="dlg-ghelp">
-  <h3>How the gloss page works</h3>
-  <p><b>Type it.</b> Each example has three boxes: the example, its word-by-word gloss, and the free translation. Separate words with spaces. Word 1 of the example sits over item 1 of the gloss, and so on, so the columns always line up. If the two lines have a different number of words the empty place is marked in red.</p>
-  <p><b>Inside a word.</b> Hyphens, dots, equals signs and so on are just text. To make one gloss item that contains a space, put it in braces: <code>{the dog}</code>. CAPITALS in the gloss (<code>3SG</code>, <code>PST</code>) are set in small caps and written as <code>\textsc{3sg}</code>. <code>\emph{…}</code>, <code>\textbf{…}</code> and <code>\textsc{…}</code> work anywhere.</p>
-  <p><b>Several examples.</b> <b>+ Add example</b> adds another. Under <b>Numbering</b>, choose one number each, or one number with a. b. c. for a set.</p>
-  <p><b>LaTeX.</b> Press <b>{ } LaTeX</b> to show the box, pick gb4e, linguex, expex or plain tabular, and copy the result into your paper. You can also paste your own <code>\gll</code> (gb4e, linguex) or <code>\gla … \glb …</code> (expex) into the box and the page reads it. gb4e, linguex and expex number their examples themselves, so “No numbers” only applies to the picture and the plain tabular.</p>
-  <p><b>📷 Photo</b> (with a subscription or a class link) reads glossed examples from a photo or a page of a book. Check every word: handwriting, special characters and the word-by-word pairing can all be misread.</p>
-  <p>Everything is saved in this browser. <a href="about.html">About this tool, and what happens to photos</a>.</p>
-  <form method="dialog" class="end"><button>Got it</button></form>
-</dialog>
-
+  <section id="phone">
+    <h2>On your phone</h2>
+    <p>You can put Tree studio on your home screen now. On iPhone, open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. On Android, open the browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>. It needs an internet connection.</p>
+  </section>
+  <footer><a href="about.html">About</a> · <a href="privacy.html">What is stored</a></footer>
+</main>
 <script src="analytics.js?v=2"></script>
-<script>
-  if (location.protocol === 'file:') {             // browsers will not load the checker from a file on disk
-    const t = document.getElementById('tab-mark');
-    t.hidden = false;
-    t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
-  }
-</script>
-<script src="trees.js?v=21"></script>
-<script src="gloss.js?v=8"></script>
-<script type="module" src="marking-tab.js?v=8"></script>
-<script type="module" src="account.js?v=7"></script>
+<script src="landing.js?v=1"></script>
 </body>
 </html>

@@ -81,7 +81,7 @@ made on your own computer and are safe to send.
 
 ## Running it yourself
 
-Download the repository and open `index.html`, or serve the folder from anything at all. It has no back end and no
+Download the repository and open `app.html`, or serve the folder from anything at all. It has no back end and no
 dependencies. Your work is saved in your browser only.
 
 ## Licence

@@ -199,6 +199,8 @@ async function returned() {
   const q = new URLSearchParams(location.search), code = q.get('signin'), paidBack = q.get('paid'), invite = q.get('join');
   const bought = q.get('bought'), order = q.get('token');
   if (invite) hold(invite);
+  // "Sign in" on the landing page
+  if (q.get('account') !== null) { history.replaceState(null, '', location.pathname + location.hash); return open(); }
   if (code === null && paidBack === null && invite === null && bought === null) return;
   history.replaceState(null, '', location.pathname + location.hash);       // neither belongs in the address bar or history
   if (code !== null) {
