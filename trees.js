@@ -891,13 +891,15 @@ async function photoToJpeg(file) {                 // shrink to <=1600px so uplo
 let photoBusy = false;
 async function readPhoto(file) {
   if (photoBusy || !file || !/^image\//.test(file.type)) return;
+  if (window.TreeStudio.account && !window.TreeStudio.account.check()) return;
   photoBusy = true;
   const btns = [$('btn-photo'), $('btn-photo-top')], was = btns.map(b => b.textContent); btns.forEach(b => { b.disabled = true; b.textContent = 'Reading…'; });
   try {
     const image = await photoToJpeg(file);
-    const r = await fetch(PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', ...window.TreeStudio.account?.headers() },
       body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
     const d = await r.json().catch(() => ({}));
+    if (window.TreeStudio.account?.refused(r.status, d.error)) return;
     if (!r.ok || !d.tree) { toast(d.error || 'Could not read that photo'); return; }
     if (!ui.text && !isNarrow()) { ui.text = true; applyUI(); save(); }   // on a phone the text box is a popup: leave the tree in view
     srcEl.value = d.tree;

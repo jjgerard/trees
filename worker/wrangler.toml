@@ -6,9 +6,47 @@ compatibility_date = "2025-01-01"
 ALLOWED_ORIGINS = "https://jjgerard.github.io"
 MODEL = "claude-sonnet-5-5"
 
+# --- paid photo features (see README.md). Off until this is "true" and the D1 block below is filled in.
+REQUIRE_SUBSCRIPTION = "false"
+SITE_URL = "https://jjgerard.github.io/trees/"
+PRICE_CLASS30 = "15.00"             # instructor licence, small class: paid once, lasts six months. Empty = not offered
+PRICE_CLASS60 = "30.00"             # instructor licence, big class. These are charged; the monthly PRICE_… below are only shown
+SEATS_CLASS30 = "30"                # students
+SEATS_CLASS60 = "60"
+PHOTOS_CLASS30 = "300"              # photos a semester, shared by the class
+PHOTOS_CLASS60 = "600"
+PRICE_LOW = "£2.50 a month"         # the three flat rates for one person
+PRICE_MEDIUM = "£6 a month"
+PRICE_HIGH = "£15 a month"
+PHOTOS_LOW = "30"                   # photos a month on each
+PHOTOS_MEDIUM = "150"
+PHOTOS_HIGH = "400"
+PACK_PRICE = "3.00"                 # pay per photo: the price of a bundle; empty = not offered
+CURRENCY = "GBP"                    # for the licences and bundles
+PACK_PHOTOS = "25"                  # photos in a bundle
+DAILY_PHOTOS = "30"                 # per person, on an instructor licence or in a class
+MS_CLIENT_ID = "79a77ecf-6dc0-4d95-a6d3-619017e53864"                   # from the Microsoft Entra app registration
+GOOGLE_CLIENT_ID = "232806205076-l7pn8as8o0s3et8h8jjhto47o4q73u70.apps.googleusercontent.com"               # from the Google Cloud OAuth client
+MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
+PAYPAL_ENV = "sandbox"              # "live" once tested
+PAYPAL_PLAN_LOW = "P-2P614890MS963415MNM2RCQQ"                # printed by make-plan.mjs; a plan left empty is not offered
+PAYPAL_PLAN_MEDIUM = "P-7PV570648G907572NNM2RCQY"
+PAYPAL_PLAN_HIGH = "P-6BP89308XN881440ANM2RCRI"
+PAYPAL_WEBHOOK_ID = "8JJ74636268089304"
+# secrets, set with `wrangler secret put`, never written here: MS_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, PAYPAL_CLIENT_ID, PAYPAL_SECRET, FREE_ACCOUNTS
+
+[[d1_databases]]
+binding = "DB"
+database_name = "trees-accounts"
+database_id = "8b820c8f-9d01-47cf-b528-e489dea23b93"
+
 # 10 photos per minute per visitor
 [[unsafe.bindings]]
 name = "LIMITER"
 type = "ratelimit"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# emailed sign-in codes (needs the paid Workers plan); leave commented out and that option stays hidden
+# [[send_email]]
+# name = "EMAIL"

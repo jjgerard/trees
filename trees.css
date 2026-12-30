@@ -378,3 +378,14 @@ body.mark-tab #parts [data-tile=tri], body.mark-tab #parts [data-tile=word], bod
 #mk-import-say { margin: 6px 0; font-weight: 600; }
 #mk-inbox { list-style: none; padding: 0; margin: 0; }
 #mk-inbox li { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0; overflow-wrap: anywhere; }
+#dlg-account { width: min(420px, calc(100vw - 24px)); }
+#dlg-account .btns { margin: 10px 0; }
+#dlg-account .account-note { font-weight: 700; }
+#dlg-account .muted { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+#dlg-account h3 { margin: 16px 0 4px; font-size: 15px; }
+#dlg-account input { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+#btn-account { order: 8; white-space: nowrap; }
+@media (max-width: 700px) { #bar #btn-account { padding: 3px 6px; font-size: 12px; margin-left: auto; } }
+@media (max-width: 400px) { #bar-2 #g-examples, #bar-2 #examples { max-width: 30vw; } }
+/* the photo features stay out of sight until account.js says this visitor has them */
+body.no-photo #btn-photo-top, body.no-photo #photo-row, body.no-photo #photo-menu, body.no-photo #g-photo, body.no-photo #g-photo-note { display: none !important; }
