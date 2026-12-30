@@ -283,6 +283,7 @@ function importText(text, count) {
 
 async function readPictures(pictures, count) {
   if (!TS.PHOTO_ENDPOINT) { count.notes.push('Pictures cannot be read here.'); return; }
+  if (TS.account && !TS.account.check()) { count.notes.push('Pictures are read with a subscription, so these were not.'); return; }
   if (!confirm(`${pictures.length} picture${pictures.length > 1 ? 's' : ''} will be sent to an AI reader (Claude, from Anthropic) to be turned into trees. ` +
     'Do not send anything with student names or private material. Send them?')) return;
   for (const [i, p] of pictures.entries()) {
@@ -291,12 +292,13 @@ async function readPictures(pictures, count) {
       const image = await TS.photoToJpeg(p.blob);
       let r, d;
       for (let tries = 0; ; tries++) {
-        r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
+        r = await fetch(TS.PHOTO_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', ...TS.account?.headers() }, body: JSON.stringify({ image, media_type: 'image/jpeg' }) });
         d = await r.json().catch(() => ({}));
         if (r.status !== 429 || tries === 3) break;
         say(`Waiting a moment before picture ${i + 1}…`);              // the reader limits how fast pictures come
         await new Promise(done => setTimeout(done, 20000));
       }
+      if (TS.account?.refused(r.status, d.error)) { count.notes.push('Pictures were not read: sign in with a subscription and import them again.'); break; }
       if (!r.ok || !d.tree) wait({ sentence: p.name, why: d.error || 'Could not read this picture.' });
       else importTree(d.tree, !!(d.arrows || []).length, count, p.name);
     } catch (e) { wait({ sentence: p.name, why: 'Could not read this picture.' }); }

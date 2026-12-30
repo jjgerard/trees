@@ -3,6 +3,8 @@
 // A tiny Cloudflare Worker that holds the Anthropic API key so students don't need one.
 // It accepts one JPEG/PNG/WebP photo, asks a vision model to read the drawn tree, and returns the bracketing text.
 // Nothing is stored; photos are forwarded to the model provider and discarded.
+// Optionally the photo features are for subscribers only (accounts.js).
+import { paid, accounts, webhook, signin, providers, userOf, standing, takePhoto, plans, pack } from './accounts.js';
 
 const MAX_B64 = 4_000_000;                       // ~3 MB of image after base64
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -75,19 +77,31 @@ One rule per entry, in the order written, in this exact syntax:  A → B / C _ D
 
 export default {
   async fetch(req, env) {
+    const path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
+    // PayPal calls this itself, so it has no Origin to check: its signature is checked instead
+    if (path === '/paypal-webhook' && req.method === 'POST' && env.DB) {
+      try { return await webhook(req, env); } catch (e) { console.log(e.message); return new Response('Try again', { status: 500 }); }
+    }
+    // signing in: the browser goes to these as pages, so again there is no Origin
+    if ((path === '/auth/start' || path === '/auth/callback') && req.method === 'GET' && paid(env)) {
+      if (env.LIMITER && !(await env.LIMITER.limit({ key: 'signin ' + (req.headers.get('CF-Connecting-IP') || 'anon') })).success) return new Response('Too many tries. Wait a minute.', { status: 429 });
+      try { return await signin(path, req, env); } catch (e) { console.log(e.message); return Response.redirect(env.SITE_URL + '?signin=failed', 302); }
+    }
     const origin = req.headers.get('Origin') || '';
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     const ok = allowed.includes(origin);
     const cors = {
       'Access-Control-Allow-Origin': ok ? origin : 'null',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Vary': 'Origin',
     };
     const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+    // what the site needs to know: whether to offer signing in at all
+    if (path === '/config' && req.method === 'GET') return json(paid(env) ? { paid: true, plans: plans(env), pack: pack(env), providers: providers(env) } : { paid: false });
+    if (req.method !== 'POST' && !(path === '/me' && req.method === 'GET')) return json({ error: 'POST only' }, 405);
     if (!ok) return json({ error: 'Not allowed from this site' }, 403);
 
     // per-visitor rate limit (see the [[unsafe.bindings]] / ratelimits block in wrangler.toml)
@@ -95,6 +109,19 @@ export default {
       const ip = req.headers.get('CF-Connecting-IP') || 'anon';
       const { success } = await env.LIMITER.limit({ key: ip });
       if (!success) return json({ error: 'Too many photos just now. Wait a minute and try again.' }, 429);
+    }
+
+    let user = null, now = null, taken = null;
+    if (path !== '/') {
+      if (!paid(env)) return json({ error: 'Not found' }, 404);
+      try { return await accounts(path, req, env, json); }
+      catch (e) { console.log(e.message); return json({ error: 'Something went wrong. Try again in a moment.' }, 502); }
+    }
+    if (paid(env)) {
+      user = await userOf(req, env);
+      if (!user) return json({ error: 'Reading photos needs a subscription or a class link. Please sign in.', code: 'signin' }, 401);
+      now = await standing(env, user);
+      if (!now.subscribed) return json({ error: 'Reading photos needs a subscription, photos you have bought, or your instructor’s class link.', code: 'subscribe' }, 402);
     }
 
     let body;
@@ -105,6 +132,12 @@ export default {
     if (typeof image !== 'string' || !TYPES.includes(media_type)) return json({ error: 'Send a JPEG, PNG or WebP image' }, 400);
     if (image.length > MAX_B64) return json({ error: 'That photo is too large' }, 413);
     if (!/^[A-Za-z0-9+/=]+$/.test(image)) return json({ error: 'Bad image data' }, 400);
+    if (user) {
+      taken = await takePhoto(env, user, now);
+      if (taken.error) return json({ error: taken.error, code: 'used' }, taken.status);
+    }
+    // a photo that comes to nothing is not counted
+    const fail = async (error, status) => { await taken?.refund(); return json({ error }, status); };
 
     let r;
     try {
@@ -120,8 +153,8 @@ export default {
           ] }],
         }),
       });
-    } catch { return json({ error: 'Could not reach the reading service' }, 502); }
-    if (!r.ok) return json({ error: 'The reading service had a problem. Try again in a moment.' }, 502);
+    } catch { return fail('Could not reach the reading service', 502); }
+    if (!r.ok) return fail('The reading service had a problem. Try again in a moment.', 502);
 
     const data = await r.json();
     let text = ((data.content || []).find(c => c.type === 'text') || {}).text || '';
@@ -141,14 +174,14 @@ export default {
       const examples = ((parsed && Array.isArray(parsed.examples)) ? parsed.examples : []).slice(0, 12)
         .map(e => ({ src: clean(e && e.src), gloss: clean(e && e.gloss), trans: clean(e && e.trans) }))
         .filter(e => e.src || e.gloss);
-      if (!examples.length) return json({ error: 'No glossed examples found in that photo. Try a clearer, well-lit shot.' }, 422);
+      if (!examples.length) return fail('No glossed examples found in that photo. Try a clearer, well-lit shot.', 422);
       return json({ examples });
     }
     // "@arrow FROM -> TO" lines are pulled out of the bracketing and returned separately
     const arrows = [];
     text = text.replace(/@arrow\s+([^\n@]+?)\s*(?:->|→|=>)\s*([^\n@]+?)[ \t]*(?=@arrow|\n|$)/g, (_, f, t) => { if (arrows.length < 12) arrows.push([f.trim(), t.trim()]); return ''; });
     text = text.trim();
-    if (text === 'NOTREE' || !text.startsWith('[')) return json({ error: 'No tree found in that photo. Try a clearer, well-lit shot.' }, 422);
+    if (text === 'NOTREE' || !text.startsWith('[')) return fail('No tree found in that photo. Try a clearer, well-lit shot.', 422);
     return json({ tree: text, arrows });
   },
 };
