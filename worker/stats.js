@@ -60,14 +60,16 @@ async function visits(env, days) {
   const { CF_API_TOKEN: key, CF_ACCOUNT_ID: account, CF_SITE_TAG: site } = env;
   if (!key || !account || !site) return { off: true };
   const pick = 'rumPageloadEventsAdaptiveGroups';
-  const filter = 'filter: { siteTag: $site, date_geq: $since, date_leq: $until }';
-  const query = `query ($account: string!, $site: string!, $since: Date!, $until: Date!) { viewer { accounts(filter: { accountTag: $account }) {
+  // only the site's own addresses: copies being tried out on someone's computer are counted by Cloudflare too
+  const hosts = (env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/^https?:\/\//, '')).filter(Boolean);
+  const filter = 'filter: { siteTag: $site, date_geq: $since, date_leq: $until, requestHost_in: $hosts }';
+  const query = `query ($account: string!, $site: string!, $since: Date!, $until: Date!, $hosts: [string!]) { viewer { accounts(filter: { accountTag: $account }) {
     days: ${pick}(limit: 100, ${filter}) { count sum { visits } dimensions { date } }
     countries: ${pick}(limit: 10, ${filter}, orderBy: [sum_visits_DESC]) { count sum { visits } dimensions { countryName } }
   } } }`;
   const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, variables: { account, site, since: days[0], until: days.at(-1) } }) });
+    body: JSON.stringify({ query, variables: { account, site, since: days[0], until: days.at(-1), hosts } }) });
   const d = await r.json();
   const got = d.data?.viewer?.accounts?.[0];
   if (d.errors?.length || !got) throw new Error(d.errors?.[0]?.message || 'Cloudflare sent no figures (' + r.status + ')');
