@@ -144,9 +144,9 @@ function draw(note = '') {
   el('a', { href: 'privacy.html', target: '_blank' }, foot, 'What is stored');
   act(row(), 'Close', async () => dialog.close());
 }
-// shown while there is nothing on sale
+// shown while there are no subscriptions on sale
 function comingSoon() {
-  if (teaching() || !config.paid || config.plans.length || config.pack) return;
+  if (teaching() || !config.paid || config.plans.length) return;
   const p = el('p', {}, dialog, 'Subscription plans for picture → tree/gloss/IPA are coming soon. ');
   el('a', { href: 'https://julianagerard.com/contact.html', target: '_blank', rel: 'noopener' }, p, 'Contact me for a demo');
 }

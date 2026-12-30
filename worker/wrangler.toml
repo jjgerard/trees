@@ -24,18 +24,18 @@ PRICE_HIGH = "£15 a month"
 PHOTOS_LOW = "30"                   # photos a month on each
 PHOTOS_MEDIUM = "150"
 PHOTOS_HIGH = "400"
-PACK_PRICE = ""   # not on sale yet (was "3.00")                 # pay per photo: the price of a bundle; empty = not offered
+PACK_PRICE = "3.00"                 # pay per photo: the price of a bundle; empty = not offered
 CURRENCY = "GBP"                    # for the licences and bundles
 PACK_PHOTOS = "25"                  # photos in a bundle
 DAILY_PHOTOS = "30"                 # per person, on an instructor licence or in a class
 MS_CLIENT_ID = "79a77ecf-6dc0-4d95-a6d3-619017e53864"                   # from the Microsoft Entra app registration
 GOOGLE_CLIENT_ID = "232806205076-l7pn8as8o0s3et8h8jjhto47o4q73u70.apps.googleusercontent.com"               # from the Google Cloud OAuth client
 MAIL_FROM = ""                      # e.g. "signin@yourdomain", a domain set up for Cloudflare Email Sending
-PAYPAL_ENV = "sandbox"              # "live" once tested
+PAYPAL_ENV = "live"                 # "sandbox" for testing, with the sandbox app's secrets and webhook
 PAYPAL_PLAN_LOW = ""   # not on sale yet (was "P-2P614890MS963415MNM2RCQQ")                # printed by make-plan.mjs; a plan left empty is not offered
 PAYPAL_PLAN_MEDIUM = ""   # not on sale yet (was "P-7PV570648G907572NNM2RCQY")
 PAYPAL_PLAN_HIGH = ""   # not on sale yet (was "P-6BP89308XN881440ANM2RCRI")
-PAYPAL_WEBHOOK_ID = "8JJ74636268089304"
+PAYPAL_WEBHOOK_ID = "9A652407UF389322C"
 # secrets, set with `wrangler secret put`, never written here: MS_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, PAYPAL_CLIENT_ID, PAYPAL_SECRET, FREE_ACCOUNTS
 
 [[d1_databases]]
