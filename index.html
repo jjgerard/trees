@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tree studio</title>
-<link rel="stylesheet" href="trees.css?v=21">
+<link rel="stylesheet" href="trees.css?v=22">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
@@ -127,11 +127,14 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
         </span>
       </div>
       <div id="nodebar" hidden>
+        <button id="nb-up" class="add" title="Add a node above this one">＋ Above</button>
+        <button id="nb-down" class="add" title="Add a node below this one">＋ Below</button>
+        <span id="nb-parts" hidden></span>
         <button id="nb-arrow" title="Movement arrow: then click the node it moved to (or drag the green dot on the node)">↷ Arrow</button>
         <button id="nb-del" class="danger" title="Delete this node and everything under it (Delete key)">✕ Delete</button>
         <button id="nb-keep" title="Delete just this node; the nodes under it move up into its place">Delete, keep below</button>
       </div>
-      <div id="empty"><div>Drag a piece from <b>Parts</b> onto the page,<br>or open <b>{ } LaTeX / text</b> and paste a tree.</div></div>
+      <div id="empty">Drag a part onto the page, or just click it.</div>
       <div id="view">
         <button id="btn-zoom-out" title="Zoom out">−</button>
         <button id="btn-zoom-in" title="Zoom in">+</button>
@@ -524,7 +527,7 @@ else if (/^#mark/.test(location.hash) && location.protocol !== 'file:') document
     t.addEventListener('click', e => { e.stopPropagation(); alert('Marking works only on the website, not from a downloaded copy:\nhttps://jjgerard.github.io/trees/'); });
   }
 </script>
-<script src="trees.js?v=16"></script>
+<script src="trees.js?v=18"></script>
 <script src="gloss.js?v=5"></script>
 <script type="module" src="marking-tab.js?v=5"></script>
 </body>
