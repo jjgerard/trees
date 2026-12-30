@@ -84,21 +84,21 @@ every sound they share) but not the week-by-week schedule. The order below is fr
 
 | Week | Topic | Chapter | On the Phonology tab |
 |---|---|---|---|
-| 1 | Alternations driven by rules | 6 | Partly: rules and derivations; no paradigms to find alternations in |
+| 1 | Alternations driven by rules | 6 | Yes: paradigm problems |
 | 2-3 | Features and natural classes | 4 | Yes |
 | 3-4 | Phonemes and allophones | 2-3 | Partly: two sounds at a time; little of ch. 3 |
 | 4-5 | Rule interaction | 7 | Yes: two ordering problems |
-| 5 | Morphophonemic analysis, productivity | 8-9 | No: the problems give the underlying forms |
+| 5 | Morphophonemic analysis, productivity | 8-9 | Partly: underlying forms from paradigms; nothing on productivity |
 | 6 | Morphology and syntax | 10 | No |
 | 7 | Syllables | 13 | No |
 | 8 | Stress and syllable weight | 14 | No |
 | 9 | Tone and intonation | 15 | No |
 | 10 | Abstractness, language change | 11-12 | No (not for auto-marking) |
 
-That course grades 50 skills as proficient (one correct answer) or advanced; this tab has 5, passed after 2 problems.
+That course grades 50 skills as proficient (one correct answer) or advanced; this tab has 6, passed after 2 problems.
 Its project also asks for a recording and a Praat TextGrid (phase 8).
 
-**Next, in course order:** paradigm problems where the student proposes underlying forms (ch. 6 and 8), then syllables and stress.
+**Next, in course order:** syllables and stress.
 
 ## Decisions needed
 

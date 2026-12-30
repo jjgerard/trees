@@ -7,6 +7,7 @@ export const PHON_SKILLS = {
   'distribution': { name: 'Phonemes and allophones', blurb: 'Do two sounds contrast, or are they in complementary distribution?' },
   'rules': { name: 'Writing rules', blurb: 'Derive the surface forms from the underlying ones.' },
   'ordering': { name: 'Rule ordering', blurb: 'The same rules give different forms in a different order.' },
+  'paradigms': { name: 'Underlying forms', blurb: 'Work out one underlying form for each morpheme from a paradigm, and the rules that give every form.' },
 };
 
 export const DISTRIBUTION = [
@@ -37,6 +38,30 @@ export const DERIVATION = [
     note: 'An invented language. Two rules: what happens to vowels, and what happens at the end of a word.',
     data: [['tad', 'taːt'], ['tat', 'tat'], ['sib', 'siːp'], ['sip', 'sip'], ['muɡ', 'muːk'], ['muk', 'muk'], ['tada', 'taːda']],
     key: 'V -> [+long] / _ [+voice, -sonorant]\n[-sonorant] -> [-voice] / _ #' },
+];
+
+// `columns` are [meaning, is there a suffix?]; each row is [gloss, ...surface forms]. `key` is one analysis that works.
+export const PARADIGMS = [
+  { id: 'p1', skill: 'paradigms', title: 'Paradigm 1: two kinds of final stop',
+    hint: 'Some stems look the same on their own but differ before the suffix. Which form tells you more?',
+    columns: [['singular', false], ['plural', true]],
+    rows: [['wheel', 'lup', 'luba'], ['nest', 'lup', 'lupa'], ['horn', 'tak', 'taɡa'], ['reed', 'tak', 'taka'], ['boat', 'rit', 'rida'], ['moon', 'mon', 'mona']],
+    key: { stems: ['lub', 'lup', 'taɡ', 'tak', 'rid', 'mon'], affixes: ['', 'a'], rules: '[-sonorant] -> [-voice] / _ #' } },
+  { id: 'p2', skill: 'paradigms', title: 'Paradigm 2: the consonant that comes and goes',
+    hint: 'Can you predict the consonant from the bare form? If not, it has to be part of the underlying form.',
+    columns: [['verb', false], ['passive', true]],
+    rows: [['wash', 'awi', 'awitu'], ['tie', 'awi', 'awiku'], ['carry', 'sola', 'solamu'], ['count', 'pero', 'perosu'], ['see', 'keno', 'kenou']],
+    key: { stems: ['awit', 'awik', 'solam', 'peros', 'keno'], affixes: ['', 'u'], rules: 'C -> ∅ / _ #' } },
+  { id: 'p3', skill: 'paradigms', title: 'Paradigm 3: nasals and stops',
+    hint: 'Compare the nasal in the two columns, and ask which stems have more to them than the singular shows.',
+    columns: [['singular', false], ['plural', true]],
+    rows: [['song', 'siŋ', 'siŋɡa'], ['ant', 'san', 'sana'], ['drum', 'lam', 'lamba'], ['hill', 'tan', 'tanda'], ['jar', 'pam', 'pama']],
+    key: { stems: ['sinɡ', 'san', 'lamb', 'tand', 'pam'], affixes: ['', 'a'], rules: 'n -> ŋ / _ [-syllabic, +dorsal]\n[+voice, -sonorant] -> ∅ / [+nasal] _ #' } },
+  { id: 'p4', skill: 'paradigms', title: 'Paradigm 4: a suffix with two shapes',
+    hint: 'The suffix has one underlying form. Look at the vowel before it.',
+    columns: [['noun', false], ['my …', true]],
+    rows: [['house', 'mit', 'mitni'], ['dog', 'sek', 'sekni'], ['path', 'pon', 'ponnu'], ['eye', 'tuk', 'tuknu'], ['hand', 'lin', 'linni'], ['seed', 'som', 'somnu']],
+    key: { stems: ['mit', 'sek', 'pon', 'tuk', 'lin', 'som'], affixes: ['', 'ni'], rules: 'i -> [+back, +round] / [+syllabic, +back] C0 _' } },
 ];
 
 // sounds used by the symbol and natural-class drills

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SEGMENTS, FEATURES, segment, featuresOf, classOf, describeClass, unsegment } from '../features.js';
-import { parseRule, parseRules, derive, check, derivationTex } from '../rules.js';
+import { parseRule, parseRules, derive, check, checkParadigm, derivationTex } from '../rules.js';
 import { parseData, analyse, checkAllophony } from '../phonemics.js';
-import { DISTRIBUTION, DERIVATION, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from '../phon-problems.js';
+import { DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from '../phon-problems.js';
 
 const run = (rule, word) => derive(word, [parseRule(rule)]).surface;
 
@@ -103,4 +103,20 @@ test('an allophone rule is checked against the data', () => {
     assert.ok(checkAllophony(words, basic, allophone, parseRules(rules[p.id]).rules).pass, p.id);
     assert.ok(!checkAllophony(words, basic, allophone, []).pass, p.id);
   }
+});
+
+const solve = (p, a = p.key) => checkParadigm(parseRules(a.rules).rules, a.stems, a.affixes, p.rows.map(r => r.slice(1)));
+
+test('every paradigm is solved by its key and not by taking the bare forms at face value', () => {
+  for (const p of PARADIGMS) {
+    const r = solve(p);
+    assert.ok(r.pass, `${p.id}: ${r.cells.flat().filter(c => !c.ok).map(c => `${c.underlying} gave ${c.surface}, not ${c.expected}`).join('; ')}`);
+    assert.ok(!solve(p, { ...p.key, stems: p.rows.map(x => x[1]), rules: '' }).pass, p.id);
+    assert.equal(p.rows[0].length, p.columns.length + 1);
+  }
+});
+
+test('underlying forms may be typed with slashes and hyphens', () => {
+  const p = PARADIGMS[0];
+  assert.ok(solve(p, { ...p.key, stems: p.key.stems.map(s => `/${s}/`), affixes: ['', '-a'] }).pass);
 });

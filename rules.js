@@ -265,6 +265,19 @@ export function check(rules, data) {
   return { rows, pass: rows.length > 0 && rows.every(r => r.ok) };
 }
 
+// A paradigm analysis: one underlying form per stem and per affix ('' for a column with none). Every cell is derived
+// from the same two pieces, which is what makes the underlying forms mean something (Hayes ch. 6 and 8).
+export const morpheme = text => String(text || '').trim().replace(/^[/[\s+\-]+|[\]/\s+\-]+$/g, '');
+
+export function checkParadigm(rules, stems, affixes, forms) {
+  const cells = forms.map((row, i) => row.map((want, j) => {
+    const d = derive([morpheme(stems[i]), morpheme(affixes[j])].filter(Boolean).join('+'), rules);
+    const expected = surfaceOf(want);
+    return { ...d, expected, ok: d.surface === expected };
+  }));
+  return { cells, pass: cells.length > 0 && cells.every(r => r.every(c => c.ok)) };
+}
+
 const tex = s => s.replace(/∅/g, '$\\emptyset$').replace(/→|->/g, '$\\rightarrow$').replace(/[#{}]/g, '\\$&').replace(/_+/g, '\\underline{\\hspace{1.5em}}')
   .replace(/([α-δ])/g, c => '$\\' + ['alpha', 'beta', 'gamma', 'delta'][GREEK.indexOf(c)] + '$');
 

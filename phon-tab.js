@@ -2,9 +2,9 @@
 // The engines are features.js, phonemics.js and rules.js; this file only draws the page.
 import { CONSONANTS, PLACES, MANNERS, VOWELS, HEIGHTS, BACKNESS, FEATURES, SEGMENTS, DIACRITICS,
   segment, featuresOf, segmentName, classOf, describeClass, specText, matches, tidy } from './features.js?v=1';
-import { parseRules, parseSpec, derive, check, surfaceOf, derivationTex } from './rules.js?v=1';
+import { parseRules, parseSpec, derive, check, checkParadigm, morpheme, surfaceOf, derivationTex } from './rules.js?v=1';
 import { parseData, inventory, analyse, checkAllophony } from './phonemics.js?v=1';
-import { PHON_SKILLS, DISTRIBUTION, DERIVATION, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
+import { PHON_SKILLS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
 import { record, standing, emptyLedger, localStore } from './ledger.js?v=4';
 
 const TS = window.TreeStudio;
@@ -290,6 +290,7 @@ const PROBLEMS = [
   ...CLASS_DRILLS.map(d => ({ id: d.id, skill: 'natural-classes', title: specText(d.spec), spec: d.spec })),
   ...DISTRIBUTION.map(p => ({ ...p, skill: 'distribution' })),
   ...DERIVATION,
+  ...PARADIGMS,
 ];
 
 function practice(root) {
@@ -303,6 +304,7 @@ function practice(root) {
   if (p.sound) symbolProblem(root, p);
   else if (p.spec) classProblem(root, p);
   else if (p.skill === 'distribution') distributionProblem(root, p);
+  else if (p.skill === 'paradigms') paradigmProblem(root, p);
   else derivationProblem(root, p);
 }
 
@@ -417,6 +419,52 @@ function derivationProblem(root, p) {
     try { r = check(rs, p.data); } catch (e) { errorsBox(out, [e.message]); return; }
     credit(p.id, p.skill, r.pass, out, r.pass ? 'Right: every form is derived.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} forms are not right yet.`);
     derivationTable(out, rs, r.rows, r.rows.map(x => x.expected));
+  };
+  keyboard(root);
+}
+
+function paradigmProblem(root, p) {
+  const d = (S.drafts[p.id] ||= { stems: [], affixes: [], rules: '' });
+  el('h2', {}, root, p.title);
+  el('p', {}, root, 'These are surface forms from an invented language. Give one underlying form for each stem and suffix, then the rules that turn them into every form shown.');
+  table(root, ['', ...p.columns.map(c => c[0])], p.rows.map(([gloss, ...forms]) => [{ head: true, text: gloss }, ...forms.map(f => `[${f}]`)]));
+  const hint = el('details', {}, root);
+  el('summary', {}, hint, 'Hint');
+  el('p', {}, hint, p.hint);
+
+  const out = el('div');
+  const field = (cell, list, i, label) => {
+    const input = el('input', { type: 'text', value: d[list][i] || '', autocomplete: 'off', spellcheck: false }, cell);
+    input.setAttribute('aria-label', label);
+    input.setAttribute('autocapitalize', 'off');
+    input.addEventListener('input', () => { d[list][i] = input.value; save(); out.textContent = ''; });
+  };
+  el('h3', {}, root, 'Underlying forms');
+  const cols = el('div', { className: 'p-cols' }, root);
+  const stems = el('div', {}, cols), affixes = el('div', {}, cols);
+  p.rows.forEach(([gloss], i) => field(el('label', { className: 'p-ur' }, stems, gloss), 'stems', i, `underlying form of ${gloss}`));
+  p.columns.forEach(([meaning, suffix], j) => { if (suffix) field(el('label', { className: 'p-ur' }, affixes, `${meaning} suffix`), 'affixes', j, `underlying form of the ${meaning} suffix`); });
+
+  el('p', { className: 'muted' }, root, RULE_HELP);
+  const rt = area(root, 'Your rules, in order', d.rules, 4, v => { d.rules = v; out.textContent = ''; });
+  const row = el('div', { className: 'p-row' }, root);
+  const go = el('button', { type: 'button', className: 'strong' }, row, 'Check');
+  photoButton(row, '📷 Read rules from a photo', 'rules', lines => { d.rules = lines.join('\n'); rt.value = d.rules; out.textContent = ''; });
+  root.append(out);
+  go.onclick = () => {
+    out.textContent = '';
+    const { rules: rs, errors } = parseRules(d.rules);
+    errorsBox(out, errors);
+    if (errors.length) return;
+    const empty = p.rows.filter((r, i) => !morpheme(d.stems[i])).length + p.columns.filter((c, j) => c[1] && !morpheme(d.affixes[j])).length;
+    if (empty) { el('div', { className: 'p-say' }, out, `Fill in every underlying form first (${empty} still empty).`); return; }
+    let r;
+    try { r = checkParadigm(rs, d.stems, p.columns.map((c, j) => (c[1] ? d.affixes[j] : '')), p.rows.map(x => x.slice(1))); }
+    catch (e) { errorsBox(out, [e.message]); return; }
+    const cells = r.cells.flat(), wrong = cells.filter(c => !c.ok).length;
+    credit(p.id, p.skill, r.pass, out, r.pass ? 'Right: your underlying forms and rules give every form.' : `${wrong} of ${cells.length} forms are not right yet.`);
+    table(out, ['', ...p.columns.map(c => c[0])], r.cells.map((line, i) => [{ head: true, text: p.rows[i][0] },
+      ...line.map(c => ({ cls: c.ok ? 'good' : 'bad', text: c.ok ? `/${c.underlying}/ → [${c.surface}]` : `/${c.underlying}/ → [${c.surface}], not [${c.expected}]` }))]));
   };
   keyboard(root);
 }
