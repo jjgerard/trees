@@ -15,6 +15,8 @@ linguistics. This covers what has to change in `worker/`, `account.js` and the f
 - **Free unless it costs the owner money.** Only reading a photo does, so only photo to text is paid. Trees, glosses, IPA,
   practice, marking, courses and gradebooks are free, to instructors too.
 - **The site gets its own address** (see below).
+- **Name: LingOnline** ("online" as in online processing), at `lingonline.org`. Not bought yet; `lingonline.com` is
+  someone else's. Trademark registers not yet searched.
 
 ## Still open
 
@@ -22,7 +24,6 @@ linguistics. This covers what has to change in `worker/`, `account.js` and the f
 |---|---|
 | Completion or grades? | Completion per skill. |
 | May real students' names and work be stored? | Ask the university (data protection) before any real class uses it. |
-| The new name and domain | Choose a name for the whole suite, not only trees. |
 
 Free courses still have to fit Cloudflare's free allowance. Check the current limits before opening courses widely.
 
