@@ -262,3 +262,22 @@ test('a licence is paid once, lasts six months, and buying again adds six more',
   s.env.DB.prepare('UPDATE subscriptions SET paid_until = ?').bind(Date.now() - 1).run();   // all expired
   assert.equal((await s.photo(teacher)).status, 402);
 });
+
+test('the dashboard is for the owner only, and counts what was read', async () => {
+  const s = setup({ ADMIN_ACCOUNTS: 'kim@uni.example', REQUIRE_SUBSCRIPTION: 'true', FREE_ACCOUNTS: 'kim@uni.example', COURSES: 'true' });
+  const token = await s.signIn();
+  const other = await s.signIn({ claims: { sub: 'sam', email: 'sam@uni.example' } });
+  assert.equal((await s.call('/admin/stats', { body: {} })).status, 401);
+  const no = await s.call('/admin/stats', { body: {}, token: other });
+  assert.equal(no.status, 403);
+  assert.equal(no.photos, undefined);
+  await s.photo(token);
+  await s.photo(token);
+  const d = await s.call('/admin/stats', { body: {}, token });
+  assert.equal(d.status, 200);
+  assert.equal(d.photos.days.at(-1).n, 2);
+  assert.equal(d.photos.kinds.tree, 2);
+  assert.equal(d.photos.accounts[0].used, 2);
+  assert.equal(d.people.total, 2);
+  assert.deepEqual(d.visits, { off: true });
+});

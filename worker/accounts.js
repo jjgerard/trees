@@ -1,6 +1,7 @@
 // Accounts and PayPal subscriptions for the photo features. People sign in with Microsoft, Google or a code sent by email (no passwords here);
 // PayPal is the record of who has paid, and is asked again whenever a webhook says something changed.
 import { courses, coursesOn, forget } from './courses.js';
+import { stats } from './stats.js';
 
 const DAY = 864e5, SIGNIN_LIFE = 10 * 60e3, CODE_LIFE = 15 * 60e3, SESSION_LIFE = 90 * DAY;
 
@@ -29,7 +30,7 @@ export async function userOf(req, env) {
 const TIERS = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' };
 const CLASSES = { class30: ['30', 30, 300], class60: ['60', 60, 600] };                  // setting suffix, students, photos a semester
 export const isClass = plan => Object.hasOwn(CLASSES, plan || '');
-const classSize = (env, plan) => { const [n, seats, photos] = CLASSES[plan];
+export const classSize = (env, plan) => { const [n, seats, photos] = CLASSES[plan];
   return { seats: Number(env['SEATS_CLASS' + n]) || seats, photos: Number(env['PHOTOS_CLASS' + n]) || photos }; };
 const SEMESTER_MONTHS = 6;
 const amount = value => /^\d+(\.\d\d)?$/.test(value || '');
@@ -37,18 +38,22 @@ const currency = env => env.CURRENCY || 'GBP';
 // what a licence costs, or null when that size is not on sale
 const classPrice = (env, plan) => { const value = env['PRICE_' + plan.toUpperCase()]; return amount(value) ? { price: value, currency: currency(env) } : null; };
 const planIds = env => ({ ...Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, env['PAYPAL_PLAN_' + v]])) });
-const allowance = (env, plan) => Number(env['PHOTOS_' + TIERS[plan]]) || { low: 20, medium: 100, high: 500 }[plan];
+export const allowance = (env, plan) => Number(env['PHOTOS_' + TIERS[plan]]) || { low: 20, medium: 100, high: 500 }[plan];
 export const plans = env => [
   ...Object.keys(CLASSES).filter(kind => classPrice(env, kind)).map(kind => ({ kind, amount: classPrice(env, kind), ...classSize(env, kind) })),
   ...Object.entries(planIds(env)).filter(([, id]) => id).map(([kind]) => ({ kind, price: env['PRICE_' + TIERS[kind]] || '', photos: allowance(env, kind) })),
 ];
 export const pack = env => (amount(env.PACK_PRICE) ? { price: env.PACK_PRICE, currency: currency(env), photos: Number(env.PACK_PHOTOS) || 10 } : null);
+// a list of account ids (shown in their account window) or of emails the provider vouches for
+export const listed = (setting, user) => {
+  const list = (setting || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+  return list.includes(user.id) || (!!user.verified && list.includes(user.email));
+};
 // -> { subscribed (may read photos), plan (their own: 'class30', 'class60', a tier or null), until, free, renews, monthly (the
 // plan being paid monthly) and subscription (its id), teacher, credits }
-async function licence(env, user) {
-  // people let in without paying: listed by account id (shown in their account window), or by an email the provider vouches for
-  const list = (env.FREE_ACCOUNTS || '').toLowerCase().split(/[\s,]+/);
-  const free = list.includes(user.id) || (!!user.verified && list.includes(user.email));
+export async function licence(env, user) {
+  // people let in without paying
+  const free = listed(env.FREE_ACCOUNTS, user);
   const subs = await all(env, 'SELECT id, plan, status, paid_until FROM subscriptions WHERE user_id = ?', user.id);
   // paying now, or with time already paid for still to run: a cancelled plan, or a licence bought once
   const running = subs.filter(s => s.status === 'ACTIVE' || (['CANCELLED', 'PAID'].includes(s.status) && s.paid_until > Date.now()));
@@ -73,7 +78,7 @@ async function teacherOf(env, user) {
   return l && isClass(l.plan) ? { ...t, licence: l } : null;
 }
 // The photos a class shares: a fresh lot each time the licence is renewed (each half of the calendar year for a free one).
-const poolOf = (env, owner, l) => ({ owner, limit: classSize(env, l.plan).photos,
+export const poolOf = (env, owner, l) => ({ owner, limit: classSize(env, l.plan).photos,
   period: 'class:' + (l.free ? thisMonth().slice(0, 4) + (new Date().getUTCMonth() < 6 ? '-first' : '-second') : l.until ? new Date(l.until).toISOString().slice(0, 10) : 'new') });
 const inviteCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 async function classOf(env, user, l) {
@@ -275,7 +280,7 @@ async function cancel(env, user) {
 // ---------------------------------------------------------------- the routes the site calls
 export async function accounts(path, req, env, json) {
   // with courses on and payments off, there is signing in but nothing to buy
-  if (!paid(env) && !(/^\/(auth\/|me$|signout$|delete$|courses\/)/.test(path))) return json({ error: 'Not found' }, 404);
+  if (!paid(env) && !(/^\/(auth\/|me$|signout$|delete$|courses\/|admin\/)/.test(path))) return json({ error: 'Not found' }, 404);
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
 
   // Swap the one-use code for a session. Only the browser that started the sign-in has the verifier, so a link
@@ -326,6 +331,11 @@ export async function accounts(path, req, env, json) {
   if (path.startsWith('/courses/')) {
     if (!coursesOn(env) || req.method !== 'POST') return json({ error: 'Not found' }, 404);
     return json(...await courses(path, env, user, body));
+  }
+
+  // the owner's dashboard: to anyone else there is no such thing
+  if (path === '/admin/stats' && req.method === 'POST') {
+    return listed(env.ADMIN_ACCOUNTS, user) ? json(await stats(env)) : json({ error: 'This account is not on the dashboard list.', id: user.id }, 403);
   }
 
   if (path === '/me') {

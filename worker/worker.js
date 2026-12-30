@@ -76,6 +76,15 @@ One rule per entry, in the order written, in this exact syntax:  A → B / C _ D
 - Copy what is written. Do not correct the analysis. If something is illegible, write your best guess followed by ?.
 - If there are no rules in the image, reply {"lines":[]}`;
 
+// A running total of photos read, by day and kind, for the dashboard. No account or photo is recorded with it.
+async function tally(env, kind) {
+  if (!env.DB) return;
+  try {
+    await env.DB.prepare('INSERT INTO reads (day, kind, count) VALUES (?, ?, 1) ON CONFLICT (day, kind) DO UPDATE SET count = count + 1')
+      .bind(new Date().toISOString().slice(0, 10), kind).run();
+  } catch (e) { console.log(e.message); }                  // counting must never lose someone their reading
+}
+
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
@@ -142,6 +151,8 @@ export default {
     // a photo that comes to nothing is not counted
     const fail = async (error, status) => { await taken?.refund(); return json({ error }, status); };
 
+    const read = async result => { await tally(env, gloss ? 'gloss' : phon ? mode : 'tree'); return json(result); };
+
     let r;
     try {
       r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -168,7 +179,7 @@ export default {
       const lines = ((parsed && Array.isArray(parsed.lines)) ? parsed.lines : []).slice(0, 80)
         .map(v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 300) : '')).filter(Boolean);
       if (!lines.length) return json({ error: `No ${mode === 'rules' ? 'rules' : 'transcriptions'} found in that photo. Try a clearer, well-lit shot.` }, 422);
-      return json({ lines });
+      return read({ lines });
     }
     if (gloss) {
       let parsed;
@@ -178,13 +189,13 @@ export default {
         .map(e => ({ src: clean(e && e.src), gloss: clean(e && e.gloss), trans: clean(e && e.trans) }))
         .filter(e => e.src || e.gloss);
       if (!examples.length) return fail('No glossed examples found in that photo. Try a clearer, well-lit shot.', 422);
-      return json({ examples });
+      return read({ examples });
     }
     // "@arrow FROM -> TO" lines are pulled out of the bracketing and returned separately
     const arrows = [];
     text = text.replace(/@arrow\s+([^\n@]+?)\s*(?:->|→|=>)\s*([^\n@]+?)[ \t]*(?=@arrow|\n|$)/g, (_, f, t) => { if (arrows.length < 12) arrows.push([f.trim(), t.trim()]); return ''; });
     text = text.trim();
     if (text === 'NOTREE' || !text.startsWith('[')) return fail('No tree found in that photo. Try a clearer, well-lit shot.', 422);
-    return json({ tree: text, arrows });
+    return read({ tree: text, arrows });
   },
 };

@@ -15,3 +15,5 @@ CREATE INDEX IF NOT EXISTS members_owner ON members (owner_id);
 CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, photos INTEGER NOT NULL, plan TEXT, status TEXT NOT NULL, created INTEGER NOT NULL);
 -- photos read per person: per day ('2027-03-09') or per month ('2027-03'), whichever their plan counts
 CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, period TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, period));
+-- photos read per day and kind ('tree', 'gloss', 'ipa', 'rules'), for the owner's dashboard; not tied to anyone
+CREATE TABLE IF NOT EXISTS reads (day TEXT NOT NULL, kind TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (day, kind));

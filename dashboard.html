@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Usage · LingOnline</title>
+<link rel="icon" href="favicon.svg?v=6" type="image/svg+xml">
+<style>
+  :root { color-scheme: light; --ink: #0e1725; --muted: #3d4b62; --page: #f5f7fb; --card: #fcfcfb; --line: #dde4ef; --accent: #0b5692; --mark: #2a78d6; --bad: #b3261e; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --ink: #f2f4f8; --muted: #b4bccb; --page: #111113; --card: #1a1a19; --line: #33353b; --accent: #86b6ef; --mark: #3987e5; --bad: #ff8a80; } }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1000px; padding: 18px 16px 60px; font: 15px/1.5 Arial, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); background: var(--page); }
+  a { color: var(--accent); }
+  h1 { font-size: 26px; margin: 6px 0 2px; } h2 { font-size: 18px; margin: 28px 0 8px; } h3 { font-size: 14px; margin: 0 0 8px; }
+  .muted { color: var(--muted); } .bad { color: var(--bad); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; min-width: 0; }
+  .tiles .card { margin: 0; }
+  .tile b { display: block; font-size: 28px; line-height: 1.2; }
+  .chart { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--line); }
+  .chart div { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; outline: none; }
+  .chart i { width: 100%; max-width: 24px; background: var(--mark); border-radius: 4px 4px 0 0; }
+  .chart div:hover i, .chart div:focus i { filter: brightness(1.25); }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .readout { font-size: 13px; color: var(--muted); margin: -4px 0 8px; min-height: 20px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  td.n, th.n { text-align: right; }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+</style>
+</head>
+<body>
+<p><a href="app.html">← LingOnline</a></p>
+<h1>Usage</h1>
+<p class="muted" id="status" role="status">Loading…</p>
+<main id="board"></main>
+<script src="dashboard.js?v=1"></script>
+</body>
+</html>

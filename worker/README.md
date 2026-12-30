@@ -100,3 +100,22 @@ wrangler d1 execute trees-accounts --remote --file=schema-courses.sql
 Set `COURSES = "true"` in `wrangler.toml` and run `wrangler deploy`. It works with `REQUIRE_SUBSCRIPTION` either way.
 Before real students use it, check that `privacy.html` says what you need it to and that your university allows it.
 `courses.js` imports the question checkers from the folder above, so deploy from a full copy of the repository.
+
+## The usage dashboard (owner only)
+
+`dashboard.html` (https://lingonline.org/dashboard.html) shows site visits, photos read, sign-ups, classes and online courses.
+It needs the database above. From this folder:
+
+```bash
+wrangler d1 execute trees-accounts --remote --file=schema.sql     # adds the daily photo tally; existing tables are left alone
+wrangler secret put ADMIN_ACCOUNTS                                 # your account ID, or your email if you sign in with Google or an emailed code
+wrangler deploy
+```
+
+For **site visits**, also give it read access to Cloudflare Web Analytics. Without these the rest still works.
+
+```bash
+wrangler secret put CF_API_TOKEN      # a token with only Account > Account Analytics > Read
+wrangler secret put CF_ACCOUNT_ID     # your Cloudflare account ID
+wrangler secret put CF_SITE_TAG       # the site's siteTag, in the address bar of its Web Analytics page; not the token in analytics.js
+```
