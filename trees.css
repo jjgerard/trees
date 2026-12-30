@@ -348,6 +348,8 @@ body.phon-tab #bar .spacer { flex: 1; }
 .p-say.fail { background: #fbe9e7; }
 .p-data { white-space: pre-wrap; columns: 14em; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 17px; }
 .p-ur { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 8px; margin: 4px 0; }
+.p-draw { background: #fff; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; padding: 4px; }
+.p-draw svg { display: block; }
 .p-list button { display: block; width: 100%; text-align: left; margin: 4px 0; }
 
 /* ---- print: just the tree ---- */

@@ -162,7 +162,8 @@ function around(els, k, toks, i, dir, vars) {
   const t = toks[j];
   if (boundary.length) {
     const here = t ? t.boundary : '#';
-    if (boundary.includes(here)) {
+    // a word edge is a syllable edge too, so “_ .” covers the end of a word
+    if (boundary.includes(here) || (here === '#' && boundary.includes('.'))) {
       const done = around(els, k + 1, toks, t ? j + dir : j, dir, vars);
       if (done) return done;
     }

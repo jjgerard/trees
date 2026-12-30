@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { SEGMENTS, FEATURES, segment, featuresOf, classOf, describeClass, unsegment } from '../features.js';
 import { parseRule, parseRules, derive, check, checkParadigm, derivationTex } from '../rules.js';
 import { parseData, analyse, checkAllophony } from '../phonemics.js';
-import { DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from '../phon-problems.js';
+import { ONSETS, syllabify, transcribe, assignStress, checkSyllables, checkStress } from '../prosody.js';
+import { SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from '../phon-problems.js';
 
 const run = (rule, word) => derive(word, [parseRule(rule)]).surface;
 
@@ -119,4 +120,48 @@ test('every paradigm is solved by its key and not by taking the bare forms at fa
 test('underlying forms may be typed with slashes and hyphens', () => {
   const p = PARADIGMS[0];
   assert.ok(solve(p, { ...p.key, stems: p.key.stems.map(s => `/${s}/`), affixes: ['', '-a'] }).pass);
+});
+
+const sylls = (w, o) => transcribe(syllabify(w, ONSETS[o || 'english']));
+
+test('syllables take the longest onset the language allows', () => {
+  assert.equal(sylls('ɛkstɹə'), 'ɛk.stɹə');
+  assert.equal(sylls('ætləs'), 'æt.ləs');
+  assert.equal(sylls('sɪŋəɹ'), 'sɪŋ.əɹ');
+  assert.equal(sylls('patra', 'simple'), 'pat.ra');
+  assert.equal(sylls('asta', 'rising'), 'as.ta');
+  assert.equal(sylls('baɪtən'), 'baɪ.tən');
+  assert.equal(sylls('bʌtn̩').normalize('NFC'), 'bʌ.tn̩'.normalize('NFC'));
+  assert.throws(() => sylls('pst'), /no vowel/);
+});
+
+test('a syllable answer is compared by where its dots are', () => {
+  assert.ok(checkSyllables('patra', 'pat.ra', ONSETS.simple).pass);
+  assert.ok(!checkSyllables('patra', 'pa.tra', ONSETS.simple).pass);
+  assert.ok(!checkSyllables('patra', 'pat.la', ONSETS.simple).sameWord);
+});
+
+test('the Latin stress rule looks at the weight of the next-to-last syllable', () => {
+  const at = w => transcribe(syllabify(w, ONSETS.rising), assignStress(syllabify(w, ONSETS.rising), { rule: 'latin' }));
+  assert.equal(at('tamanta'), 'taˈman.ta');
+  assert.equal(at('tamata'), 'ˈta.ma.ta');
+});
+
+test('every stress problem is solved by its key, and its data need that rule', () => {
+  for (const p of STRESS_PROBLEMS) {
+    const r = checkStress(p.data, p.key, ONSETS[p.onsets]);
+    assert.ok(r.pass, `${p.id}: ${r.rows.filter(x => !x.ok).map(x => `${x.word} gave ${x.predicted}`).join(', ')}`);
+    for (const rule of ['initial', 'second', 'antepenult', 'penult', 'final']) {
+      if (rule !== p.key.rule) assert.ok(!checkStress(p.data, { rule }, ONSETS[p.onsets]).pass, `${p.id} ${rule}`);
+    }
+    if (p.key.secondary) assert.ok(!checkStress(p.data, { ...p.key, secondary: 'none' }, ONSETS[p.onsets]).pass);
+  }
+});
+
+test('the syllable problems can be read', () => {
+  for (const p of SYLLABLE_PROBLEMS) for (const w of p.words) assert.ok(checkSyllables(w, sylls(w, p.onsets), ONSETS[p.onsets]).pass, w);
+});
+
+test('a rule can mention syllable edges, the end of a word included', () => {
+  assert.equal(derive('at.ta.at', parseRules('t -> ʔ / _ .').rules).surface, 'aʔtaaʔ');
 });

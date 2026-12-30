@@ -69,11 +69,13 @@ The checker is `marking.js` (no dependencies); `npm test` runs its tests.
   [course page](https://brucehayes.org/120a/).
 - **Phonemes.** Paste a data set and compare two sounds: minimal pairs, environments, and whether they look contrastive or allophonic.
 - **Rules.** Ordered rules (`A → B / C _ D`, features, `α` variables, `C0`, optional items) with a derivation table and LaTeX export.
-- **Practice.** Symbol and feature drills, phonemic analysis, rule problems and paradigms (propose the underlying forms and the
+- **Syllables.** Syllable trees under a metrical grid, from the onsets you allow and a stress rule with settings
+  (fixed position, weight, secondary stress). Download the drawing as SVG. Rules can also apply to syllabified forms.
+- **Practice.** Symbol and feature drills, phonemic analysis, rule problems, syllabification, stress and paradigms (propose the underlying forms and the
   rules) on invented data; a skill is passed after 2 problems.
 - **📷 Photo** reads IPA data and rules from a photo, after `worker/` is redeployed. Check every symbol.
 
-Syllables, stress and tone are not covered yet (see `PLAN-linguistics.md`).
+Tone and intonation are not covered yet (see `PLAN-linguistics.md`).
 
 ## Keyboard
 

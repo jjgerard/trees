@@ -8,7 +8,37 @@ export const PHON_SKILLS = {
   'rules': { name: 'Writing rules', blurb: 'Derive the surface forms from the underlying ones.' },
   'ordering': { name: 'Rule ordering', blurb: 'The same rules give different forms in a different order.' },
   'paradigms': { name: 'Underlying forms', blurb: 'Work out one underlying form for each morpheme from a paradigm, and the rules that give every form.' },
+  'syllables': { name: 'Syllabification', blurb: 'Divide words into syllables by the onsets a language allows.' },
+  'stress': { name: 'Stress rules', blurb: 'Find the rule that puts stress where the data have it.' },
 };
+
+export const SYLLABLE_PROBLEMS = [
+  { id: 'y1', skill: 'syllables', title: 'Syllables 1: English', onsets: 'english',
+    note: 'Give each following vowel the longest onset that English allows at the start of a word.',
+    words: ['ɛkstɹə', 'ætləs', 'kənstɹʌkt', 'sɪŋəɹ'] },
+  { id: 'y2', skill: 'syllables', title: 'Syllables 2: one consonant in the onset', onsets: 'simple',
+    note: 'In this language no syllable begins with more than one consonant.',
+    words: ['patra', 'alsta', 'kapi', 'ompla'] },
+  { id: 'y3', skill: 'syllables', title: 'Syllables 3: rising sonority', onsets: 'rising',
+    note: 'An onset may have two consonants if sonority rises steeply: a stop or fricative, then a liquid or glide.',
+    words: ['asta', 'apla', 'arpa', 'akwi', 'oskra'] },
+];
+
+// Stress problems: the data carry the stress marks; any setting that gives them all is right.
+export const STRESS_PROBLEMS = [
+  { id: 't1', skill: 'stress', title: 'Stress 1', onsets: 'rising',
+    data: ['paˈtaka', 'ˈmina', 'ˈsolu', 'kamiˈtalo', 'taˈkonsi', 'ˈpantu'],
+    key: { rule: 'penult' } },
+  { id: 't2', skill: 'stress', title: 'Stress 2', onsets: 'rising',
+    data: ['taˈmanta', 'ˈtamata', 'peˈkoːsi', 'saˈlimana', 'ˈkanu', 'ˈpatika'],
+    key: { rule: 'latin' } },
+  { id: 't3', skill: 'stress', title: 'Stress 3', onsets: 'rising',
+    data: ['tiˈpaːku', 'ˈmaːtilo', 'ˈlomika', 'kusaˈtoːmi', 'paˈnaːkiːru', 'ˈtapun'],
+    key: { rule: 'heavy', heavyFrom: 'left', otherwise: 'first', codaHeavy: false } },
+  { id: 't4', skill: 'stress', title: 'Stress 4', onsets: 'rising',
+    data: ['ˈpata', 'ˈmikoˌla', 'ˈsatuˌlimo', 'ˈkonaˌpetiˌsu', 'ˈlamoˌrikaˌnu'],
+    key: { rule: 'initial', secondary: 'after' } },
+];
 
 export const DISTRIBUTION = [
   { id: 'd1', title: 'Language A: [s] and [ʃ]', a: 's', b: 'ʃ',

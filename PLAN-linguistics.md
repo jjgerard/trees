@@ -90,15 +90,15 @@ every sound they share) but not the week-by-week schedule. The order below is fr
 | 4-5 | Rule interaction | 7 | Yes: two ordering problems |
 | 5 | Morphophonemic analysis, productivity | 8-9 | Partly: underlying forms from paradigms; nothing on productivity |
 | 6 | Morphology and syntax | 10 | No |
-| 7 | Syllables | 13 | No |
-| 8 | Stress and syllable weight | 14 | No |
+| 7 | Syllables | 13 | Yes: syllable trees and syllabification problems; no phonotactic analysis |
+| 8 | Stress and syllable weight | 14 | Partly: grids and stress-rule problems; no feet, no stress shift |
 | 9 | Tone and intonation | 15 | No |
 | 10 | Abstractness, language change | 11-12 | No (not for auto-marking) |
 
-That course grades 50 skills as proficient (one correct answer) or advanced; this tab has 6, passed after 2 problems.
+That course grades 50 skills as proficient (one correct answer) or advanced; this tab has 8, passed after 2 problems.
 Its project also asks for a recording and a Praat TextGrid (phase 8).
 
-**Next, in course order:** syllables and stress.
+**Next, in course order:** tone and intonation (ch. 15), productivity (ch. 9), morphology and syntax domains (ch. 10).
 
 ## Decisions needed
 

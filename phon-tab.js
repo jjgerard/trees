@@ -4,7 +4,8 @@ import { CONSONANTS, PLACES, MANNERS, VOWELS, HEIGHTS, BACKNESS, FEATURES, SEGME
   segment, featuresOf, segmentName, classOf, describeClass, specText, matches, tidy } from './features.js?v=1';
 import { parseRules, parseSpec, derive, check, checkParadigm, morpheme, surfaceOf, derivationTex } from './rules.js?v=1';
 import { parseData, inventory, analyse, checkAllophony } from './phonemics.js?v=1';
-import { PHON_SKILLS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
+import { ONSETS, STRESS_RULES, STRESS_DEFAULT, syllabify, assignStress, transcribe, isHeavy, checkSyllables, checkStress } from './prosody.js?v=1';
+import { PHON_SKILLS, SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, DRILL_INVENTORY } from './phon-problems.js?v=1';
 import { record, standing, emptyLedger, localStore } from './ledger.js?v=4';
 
 const TS = window.TreeStudio;
@@ -24,6 +25,7 @@ let S = {
   data: "sapa 'stone'\nʃiko 'river'\nsotu 'bird'\npaʃi 'hand'\nmasu 'salt'\nʃimo 'night'", a: 's', b: 'ʃ',
   rules: 'Palatalization: s → ʃ / _ i', forms: 'sika > ʃika\nsapa > sapa\nmasi',
   drafts: {}, problem: null,
+  words: 'amiːkus fakilis maɡister', onsets: { ...ONSETS.english }, stress: { ...STRESS_DEFAULT, rule: 'latin' }, syllabifyFirst: false,
 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) { /* ignore */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
@@ -252,13 +254,19 @@ function rules(root) {
   const save_ = el('button', { type: 'button' }, row, 'Download LaTeX');
   photoButton(row, '📷 Read rules from a photo', 'rules', lines => { S.rules = lines.join('\n'); rt.value = S.rules; });
   photoButton(row, '📷 Read forms from a photo', 'ipa', lines => { S.forms = lines.map(l => l.replace(/\s*['‘"“].*$/, '')).join('\n'); ft.value = S.forms; });
+  const check_ = el('label', { className: 'muted' }, el('div', { className: 'p-row' }, root));
+  const box = el('input', { type: 'checkbox', checked: S.syllabifyFirst }, check_);
+  check_.append(' Mark syllables before the rules apply (as set under Syllables), so that “.” can be used in a rule');
+  box.onchange = () => { S.syllabifyFirst = box.checked; save(); out.textContent = ''; };
+  const syllabified = form => (S.syllabifyFirst
+    ? form.split(/(\s+|\+)/).map(w => (/^(\s+|\+)$/.test(w) || !w ? w : transcribe(syllabify(w, S.onsets)))).join('') : form);
   const out = el('div', {}, root);
   const run = () => {
     out.textContent = '';
     const { rules: rs, errors } = parseRules(S.rules);
     const ds = [], expected = [];
     for (const [ur, sr] of parseForms(S.forms)) {
-      try { const d = derive(ur, rs); const want = sr ? surfaceOf(sr) : ''; ds.push(d); expected.push(want); }
+      try { const d = derive(syllabified(ur), rs); const want = sr ? surfaceOf(sr) : ''; ds.push(d); expected.push(want); }
       catch (e) { errors.push(`${ur}: ${e.message}`); }
     }
     errorsBox(out, errors);
@@ -268,6 +276,139 @@ function rules(root) {
   };
   go.onclick = run;
   save_.onclick = () => { const r = run(); if (r) TS.download(new Blob([derivationTex(r.rs, r.ds)], { type: 'text/x-tex' }), 'derivation.tex'); };
+}
+
+// ---------------------------------------------------------------- syllables and stress
+
+const SVG = 'http://www.w3.org/2000/svg';
+const node = (parent, tag, attrs, text) => {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+
+// One word: the metrical grid on top, then σ over onset and rime, rime over nucleus and coda, and the segments.
+function drawWord(syllables, levels) {
+  const step = 30, gap = 14, y = { grid: 62, sigma: 92, or: 134, nc: 176, seg: 220 };
+  const svg = document.createElementNS(SVG, 'svg');
+  const text = (x, at, value, size = 17) => node(svg, 'text', { x, y: at, 'text-anchor': 'middle', 'font-size': size, 'font-family': "'Charis SIL', 'Doulos SIL', 'Times New Roman', serif", fill: '#111' }, value);
+  const line = (x1, y1, x2, y2) => node(svg, 'line', { x1, y1: y1 + 6, x2, y2: y2 - 17, stroke: '#111', 'stroke-width': 1 });
+  let x = 10;
+  syllables.forEach((s, i) => {
+    const parts = [s.onset, s.nucleus, s.coda].map(segs => segs.map(t => { const at = x + step / 2; x += step; text(at, y.seg, t.base + t.marks, 20); return at; }));
+    x += gap;
+    const mid = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const [on, nu, co] = parts.map(p => (p.length ? mid(p) : null));
+    const rime = mid([nu, co].filter(v => v !== null)), top = on === null ? rime : (on + rime) / 2;
+    text(top, y.sigma, 'σ', 20);
+    for (let level = 0; level <= (levels?.[i] ?? -1); level++) text(top, y.grid - level * 17, '×', 16);
+    const branch = (label, at, fromX, fromY, toY, segs) => {
+      text(at, toY, label, 14);
+      line(fromX, fromY, at, toY);
+      for (const sx of segs) line(at, toY, sx, y.seg);
+    };
+    if (on !== null) branch('O', on, top, y.sigma, y.or, parts[0]);
+    branch('R', rime, top, y.sigma, y.or, []);
+    branch('N', nu, rime, y.or, y.nc, parts[1]);
+    if (co !== null) branch('Co', co, rime, y.or, y.nc, parts[2]);
+  });
+  const w = x - gap + 10;
+  for (const [k, v] of Object.entries({ xmlns: SVG, width: w, height: 232, viewBox: `0 0 ${w} 232` })) svg.setAttribute(k, v);
+  return svg;
+}
+
+function select(parent, label, options, value, onChange) {
+  const l = el('label', {}, parent);
+  l.append(label + ' ');
+  const sel = el('select', {}, l);
+  for (const [v, t] of options) el('option', { value: v }, sel, t);
+  sel.value = String(value);
+  sel.onchange = () => onChange(sel.value);
+  return sel;
+}
+
+// The choices that make up a stress rule, written into `config`.
+function stressControls(parent, config, changed) {
+  const row = el('div', { className: 'p-row' }, parent);
+  const set = (key, value) => { config[key] = value; changed(); };
+  const extra = el('div', { className: 'p-row' }, parent);
+  const show = () => { extra.hidden = config.rule !== 'heavy'; };
+  select(row, 'Main stress:', Object.entries(STRESS_RULES), config.rule, v => { set('rule', v); show(); });
+  select(row, 'Secondary:', [['none', 'none'], ['before', 'every other syllable before it'], ['after', 'every other syllable after it'], ['both', 'every other syllable both ways']], config.secondary, v => set('secondary', v));
+  select(row, 'A closed syllable is', [['true', 'heavy'], ['false', 'light']], config.codaHeavy, v => set('codaHeavy', v === 'true'));
+  select(extra, 'If several are heavy, stress the', [['left', 'leftmost'], ['right', 'rightmost']], config.heavyFrom, v => set('heavyFrom', v));
+  select(extra, 'If none is heavy, stress the', [['first', 'first syllable'], ['last', 'last syllable']], config.otherwise, v => set('otherwise', v));
+  show();
+}
+
+function syllables(root) {
+  el('p', { className: 'muted' }, root, 'Words in IPA, separated by spaces. Each vowel takes the longest onset allowed; what is left closes the syllable before.');
+  const t = area(root, 'Words', S.words, 2, v => { S.words = v; draw(); });
+  t.addEventListener('focus', () => { lastField = t; });
+  const row = el('div', { className: 'p-row' }, root);
+  const preset = Object.keys(ONSETS).find(k => ['maxOnset', 'sC', 'banned', 'diphthongs'].every(f => ONSETS[k][f] === S.onsets[f])) || '';
+  select(row, 'Onsets:', [...Object.entries(ONSETS).map(([k, o]) => [k, o.name]), ...(preset ? [] : [['', 'My own']])], preset, v => { if (v) { S.onsets = { ...ONSETS[v] }; save(); render(); } });
+  select(row, 'at most', [[1, '1'], [2, '2'], [3, '3']], S.onsets.maxOnset, v => { S.onsets.maxOnset = +v; save(); render(); });
+  select(row, 's + stop or nasal', [['true', 'allowed'], ['false', 'not allowed']], S.onsets.sC, v => { S.onsets.sC = v === 'true'; save(); render(); });
+  for (const [key, label] of [['banned', 'Onsets never allowed'], ['diphthongs', 'Diphthongs']]) {
+    const l = el('label', { className: 'f' }, root);
+    el('span', {}, l, label);
+    el('input', { type: 'text', value: S.onsets[key] }, l).addEventListener('input', e => { S.onsets[key] = e.target.value; save(); draw(); });
+  }
+  el('h3', {}, root, 'Stress');
+  stressControls(root, S.stress, () => { save(); draw(); });
+  const out = el('div', {}, root);
+  function draw() {
+    out.textContent = '';
+    for (const word of S.words.trim().split(/\s+/).filter(Boolean)) {
+      let syls;
+      try { syls = syllabify(word, S.onsets); } catch (e) { errorsBox(out, [e.message]); continue; }
+      const levels = assignStress(syls, S.stress), svg = drawWord(syls, levels);
+      el('h3', { className: 'ipa' }, out, `[${transcribe(syls, levels)}]`);
+      el('div', { className: 'muted' }, out, `heavy: ${syls.map((s, i) => (isHeavy(s, S.stress.codaHeavy) ? i + 1 : 0)).filter(Boolean).join(', ') || 'none'} (syllables counted from the left)`);
+      el('div', { className: 'p-scroll p-draw' }, out).append(svg);
+      el('button', { type: 'button' }, out, 'Download SVG').onclick = () => TS.download(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }), 'syllables.svg');
+    }
+  }
+  draw();
+}
+
+function syllableProblem(root, p) {
+  const d = (S.drafts[p.id] ||= p.words.slice());
+  el('h2', {}, root, p.title);
+  el('p', {}, root, p.note + ' Put a full stop between syllables.');
+  const out = el('div');
+  p.words.forEach((word, i) => {
+    const l = el('label', { className: 'p-ur' }, root);
+    el('span', { className: 'ipa' }, l, `[${word}]`);
+    el('input', { type: 'text', value: d[i], autocomplete: 'off', spellcheck: false }, l).addEventListener('input', e => { d[i] = e.target.value; save(); out.textContent = ''; });
+  });
+  el('button', { type: 'button', className: 'strong' }, el('div', { className: 'p-row' }, root), 'Check').onclick = () => {
+    out.textContent = '';
+    let results;
+    try { results = p.words.map((w, i) => checkSyllables(w, d[i], ONSETS[p.onsets])); } catch (e) { errorsBox(out, [e.message]); return; }
+    const wrong = results.map((r, i) => (r.pass ? '' : r.sameWord ? `[${d[i]}]` : `[${p.words[i]}] (the sounds were changed)`)).filter(Boolean);
+    credit(p.id, p.skill, !wrong.length, out, wrong.length ? `Not yet right: ${wrong.join(', ')}.` : 'Right.');
+  };
+  root.append(out);
+}
+
+function stressProblem(root, p) {
+  const d = (S.drafts[p.id] ||= { ...STRESS_DEFAULT });
+  el('h2', {}, root, p.title);
+  el('p', {}, root, 'An invented language. ˈ marks main stress and ˌ secondary stress. Choose the rule that gives every word.');
+  el('div', { className: 'p-data ipa' }, root, p.data.join('\n'));
+  const out = el('div');
+  stressControls(root, d, () => { save(); out.textContent = ''; });
+  el('button', { type: 'button', className: 'strong' }, el('div', { className: 'p-row' }, root), 'Check').onclick = () => {
+    out.textContent = '';
+    const r = checkStress(p.data, d, ONSETS[p.onsets]);
+    credit(p.id, p.skill, r.pass, out, r.pass ? 'Right: your rule gives every word.' : `${r.rows.filter(x => !x.ok).length} of ${r.rows.length} words come out wrong.`);
+    table(out, ['data', 'your rule gives'], r.rows.map(x => [x.word, { cls: x.ok ? 'good' : 'bad', text: x.predicted }]));
+  };
+  root.append(out);
 }
 
 // ---------------------------------------------------------------- practice
@@ -291,6 +432,8 @@ const PROBLEMS = [
   ...DISTRIBUTION.map(p => ({ ...p, skill: 'distribution' })),
   ...DERIVATION,
   ...PARADIGMS,
+  ...SYLLABLE_PROBLEMS,
+  ...STRESS_PROBLEMS,
 ];
 
 function practice(root) {
@@ -305,6 +448,8 @@ function practice(root) {
   else if (p.spec) classProblem(root, p);
   else if (p.skill === 'distribution') distributionProblem(root, p);
   else if (p.skill === 'paradigms') paradigmProblem(root, p);
+  else if (p.skill === 'syllables') syllableProblem(root, p);
+  else if (p.skill === 'stress') stressProblem(root, p);
   else derivationProblem(root, p);
 }
 
@@ -471,7 +616,7 @@ function paradigmProblem(root, p) {
 
 // ---------------------------------------------------------------- the page
 
-const SECTIONS = { sounds: ['Sounds', sounds], data: ['Phonemes', data], rules: ['Rules', rules], practice: ['Practice', practice] };
+const SECTIONS = { sounds: ['Sounds', sounds], data: ['Phonemes', data], rules: ['Rules', rules], syllables: ['Syllables', syllables], practice: ['Practice', practice] };
 
 function render() {
   if (!SECTIONS[S.section]) S.section = 'sounds';
@@ -482,7 +627,7 @@ function render() {
   for (const [id, [name]] of Object.entries(SECTIONS)) {
     el('button', { type: 'button', className: id === S.section ? 'on' : '' }, nav, name).onclick = () => { S.section = id; S.problem = null; render(); };
   }
-  if (S.section === 'data' || S.section === 'rules') keyboard(root);
+  if (['data', 'rules', 'syllables'].includes(S.section)) keyboard(root);
   SECTIONS[S.section][1](root);
 }
 
