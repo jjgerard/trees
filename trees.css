@@ -516,3 +516,5 @@ button.p-quiet, .p-wrap button.p-quiet { border-color: transparent; background: 
   #bar #bar-1 #seg-tab { flex: 1 1 calc(100% - 40px); }
   #bar #bar-1 #seg-tab button { flex: 1; }
 }
+#bar a.brand img { display: block; border-radius: 6px; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+#bar a.brand:hover { text-decoration: none; }
