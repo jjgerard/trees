@@ -147,7 +147,7 @@ function draw(note = '') {
 // shown while there is nothing on sale
 function comingSoon() {
   if (teaching() || !config.paid || config.plans.length || config.pack) return;
-  const p = el('p', {}, dialog, 'Paid plans for picture → tree/gloss/IPA are coming soon. ');
+  const p = el('p', {}, dialog, 'Subscription plans for picture → tree/gloss/IPA are coming soon. ');
   el('a', { href: 'https://julianagerard.com/contact.html', target: '_blank', rel: 'noopener' }, p, 'Contact me for a demo');
 }
 function codeForm() {

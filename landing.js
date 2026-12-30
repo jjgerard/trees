@@ -1,4 +1,4 @@
-// The landing page: a small live tree to try.
+// The landing page: a small live tree to try, and the price of a photo bundle as the server has it.
 (() => {
   const SVG = 'http://www.w3.org/2000/svg', input = document.getElementById('brackets'), out = document.getElementById('drawing');
 
@@ -46,4 +46,13 @@
   }
   input.addEventListener('input', draw);
   draw();
+
+  // once photo bundles are on sale, show the server's price and the way to buy
+  fetch('https://trees-photo.tree-studio.workers.dev/config').then(r => r.json()).then(config => {
+    if (!config?.paid || !config.pack) return;
+    document.getElementById('not-yet').hidden = true;
+    for (const a of document.querySelectorAll('.account')) a.hidden = false;
+    const price = new Intl.NumberFormat('en-GB', { style: 'currency', currency: config.pack.currency }).format(Number(config.pack.price));
+    document.querySelector('[data-price="pack"]').textContent = `${config.pack.photos} photos for ${price}`;
+  }).catch(() => {});
 })();
