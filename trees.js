@@ -640,18 +640,59 @@ const gPaper = $('layer-paper'), gTree = $('layer-tree'), gOver = $('layer-over'
 const inputEdit = $('edit');
 
 function applyView() { world.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`); placeNodeBar(); }
-// a small bar beside the selected node, so deleting never means dragging
+// a small bar beside the selected node, so neither adding nor deleting means dragging
+let adding = null;                       // { id, up } while the bar is offering pieces to add
+function drawAdd(f) {
+  if (adding && adding.id !== f.n.id) adding = null;
+  const leaf = f.n.word || f.n.tri, parts = $('nb-parts');
+  if (leaf && adding && !adding.up) adding = null;
+  $('nb-down').hidden = leaf;
+  $('nb-up').classList.toggle('on', !!adding && adding.up);
+  $('nb-down').classList.toggle('on', !!adding && !adding.up);
+  parts.hidden = !adding;
+  $('nb-arrow').hidden = $('nb-del').hidden = !!adding;
+  $('nb-keep').hidden = !!adding || !f.n.children.length;
+  parts.textContent = '';
+  if (!adding) return;
+  // the node's own category if it has one, otherwise the one picked under Parts
+  const own = !f.n.word && /^(.+?)(P|′|'|\^0|⁰)$/.exec(f.n.label);
+  const cat = own && own[1] !== 'X' ? own[1] : catOf(), zero = ui.zero ? '⁰' : '';
+  const choices = [['xp', cat + 'P'], ['xbar', cat + '′'], ['head', cat + zero], ['label', 'other…']];
+  if (!adding.up && !space) choices.push(['word', 'word']);        // on the Marking tab the words are given
+  for (const [kind, text] of choices) {
+    const b = document.createElement('button');
+    b.textContent = text; b.dataset.add = kind;
+    b.onclick = () => addPiece(kind, cat);
+    parts.appendChild(b);
+  }
+}
+function addPiece(kind, cat) {
+  const { id, up } = adding, f = findNode(id);
+  adding = null;
+  if (!f) return;
+  if (up) return wrapWith(kind, f, cat);
+  let made;
+  edit(() => { made = makeTile(kind, cat); f.n.children.push(made); sel = { kind: 'node', id: made.id }; });
+  if (kind === 'word' || kind === 'label') setTimeout(() => openEditor(made.id, false), 30);
+}
+function toggleAdd(up) {
+  const id = selNodeId();
+  if (id === null) return;
+  adding = adding && adding.up === up ? null : { id, up };
+  placeNodeBar();
+}
 function placeNodeBar() {
   const bar = $('nodebar');
   const f = sel && sel.kind === 'node' && L ? findNode(sel.id) : null;
   const ln = f && L.map.get(String(sel.id));
   if (!ln || (gesture && gesture.moved) || armed || editing) { bar.hidden = true; return; }
   bar.hidden = false;
-  $('nb-keep').hidden = !f.n.children.length;
+  drawAdd(f);
   const x = view.x + ln.x * view.k;
-  let y = view.y + ln.top * view.k - 40;
+  let y = view.y + ln.top * view.k - bar.offsetHeight - 8;
   if (y < 44) y = view.y + ln.bot * view.k + 10;          // no room above (the Build / Nudge switch lives there): go below
-  bar.style.left = Math.max(80, Math.min(stage.clientWidth - 80, x)) + 'px';
+  const half = bar.offsetWidth / 2 + 4;
+  bar.style.left = Math.max(half, Math.min(stage.clientWidth - half, x)) + 'px';
   bar.style.top = y + 'px';
 }
 function pageBox() {
@@ -1435,8 +1476,7 @@ function finishBuildDrop(e) {
 // ------------------------------------------------------------------ the parts shelf
 const CATS = ['X', 'C', 'T', 'I', 'v', 'V', 'D', 'N', 'P', 'A', 'Adv'];
 const catOf = () => (ui.cat || 'X').trim() || 'X';
-function makeTile(kind) {
-  const cat = catOf();
+function makeTile(kind, cat = catOf()) {
   switch (kind) {
     case 'xp': return newNode(cat + 'P');
     case 'xbar': return newNode(cat + '′');
@@ -1480,10 +1520,10 @@ function placeTile(kind, wx, wy) {
   if (made && (kind === 'word' || kind === 'label')) setTimeout(() => openEditor(made.id, false), 30);
 }
 function applySnapNew(n, c) { doc.roots.push(n); applySnap(n, c); }
-function wrapWith(kind, f) {            // put a new piece directly above the node found by findNode
+function wrapWith(kind, f, cat) {       // put a new piece directly above the node found by findNode
   let made;
   edit(() => {
-    made = makeTile(kind);
+    made = makeTile(kind, cat);
     made.children = [f.n];
     if (f.parent) f.parent.children[f.idx] = made;
     else {                                          // a top node: the new one takes its place on the page, one level up
@@ -1589,6 +1629,8 @@ $('btn-text').addEventListener('click', () => {
   if (ui.text) syncSource();
 });
 $('btn-text-close').addEventListener('click', () => $('btn-text').click());
+$('nb-up').addEventListener('click', () => toggleAdd(true));
+$('nb-down').addEventListener('click', () => toggleAdd(false));
 $('nb-arrow').addEventListener('click', withNode(opArrowStart));
 $('nb-del').addEventListener('click', withNode(id => opDelete(id, true)));
 $('nb-keep').addEventListener('click', withNode(id => opDelete(id, false)));
