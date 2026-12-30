@@ -253,9 +253,9 @@ async function start() {
   if (!config.paid) everyone();                                             // courses only: nothing about photos changes
   dialog = el('dialog', { id: 'dlg-account' }, document.body);
   button = el('button', { className: 'tool', id: 'btn-account' }, null, 'Sign in');
-  // beside Help; on a phone the first row is full, so it goes on the second
+  // beside Help; on a phone it sits at the end of the top row, after the tabs
   const narrow = matchMedia('(max-width: 700px)');
-  const place = () => { if (narrow.matches) document.getElementById('bar-2').append(button); else document.getElementById('btn-help').before(button); };
+  const place = () => { if (narrow.matches) document.getElementById('bar-1').append(button); else document.getElementById('btn-help').before(button); };
   narrow.addEventListener('change', place);
   place();
   button.onclick = async () => { await refresh(); open(); };
