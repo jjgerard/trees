@@ -9,7 +9,8 @@ MODEL = "claude-sonnet-5-5"
 # --- paid photo features (see README.md). Off until this is "true" and the D1 block below is filled in.
 REQUIRE_SUBSCRIPTION = "false"
 # Online courses (courses.js): sign-in, class codes and a gradebook, all free. Run schema-courses.sql first (README.md).
-COURSES = "false"
+COURSES = "true"
+# sign-ins return here: deploy only once this address serves the site
 SITE_URL = "https://lingonline.org/"
 PRICE_CLASS30 = "15.00"             # instructor licence, small class: paid once, lasts six months. Empty = not offered
 PRICE_CLASS60 = "30.00"             # instructor licence, big class. These are charged; the monthly PRICE_… below are only shown

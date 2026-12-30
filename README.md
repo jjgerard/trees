@@ -1,4 +1,4 @@
-# Tree studio
+# LingOnline
 
 A drawing tool for publication-quality syntax trees. It runs in the browser, needs no account or install, stores nothing on a server unless you join an online class, and has no build step.
 The one exception is the optional **From a photo** button: the photo is sent through a small proxy to an AI model that reads it, and is not kept.

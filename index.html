@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tree studio</title>
+<title>LingOnline</title>
 <link rel="stylesheet" href="trees.css?v=27">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="icon-32.png?v=4" sizes="32x32" type="image/png">
@@ -18,7 +18,7 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
 
   <header id="bar">
     <div class="bar-row" id="bar-1">
-      <span class="brand">Tree studio</span>
+      <span class="brand">LingOnline</span>
       <span class="seg" id="seg-tab" title="The tools, and the teaching area">
         <button data-tab="trees">Trees</button><button data-tab="gloss">Glosses</button><button data-tab="ipa" id="tab-ipa" hidden>IPA</button><button data-tab="teach" id="tab-teach" hidden>Teaching</button>
       </span>
@@ -434,7 +434,7 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
 </dialog>
 
 <dialog id="dlg-help">
-  <h3>How the tree studio works</h3>
+  <h3>How drawing trees works</h3>
   <p><b>Or paste a tree.</b> Open <b>{ } LaTeX / text</b>, then paste a labelled bracketing (<code>[S [NP …] [VP …]]</code>) or LaTeX (<code>\Tree [.S …]</code>, qtree or forest) in there. The tree is drawn as you type. The box also follows anything you do on the drawing, in the format you pick, ready to copy into a paper.</p>
   <p><b>Build.</b> Drag pieces from <b>Parts</b> onto the page (XP, X′, X⁰, a triangle, words, labels, and a category chip to rename a node). Drop a piece just under another to hang it there, or just above a top node to become its parent; drag a node away to pull it off; drag a piece onto the Parts shelf to put it away. In <b>Nudge</b> mode (top of the page) dragging only slides a node on the page, to fine-tune spacing; hold Shift to slide just that node.</p>
   <p><b>Edit by hand.</b> Click a node to select it. <b>Double-click</b> to retype it. The keyboard does most of it: arrows walk the tree, <b>Tab</b> / <b>F1</b> adds a daughter, <b>Shift+Tab</b> / <b>F2</b> a mother, <b>Enter</b> a sister, <b>Delete</b> removes it. Press <b>?</b> for the full list. Pieces you moved keep their place when you edit the text.</p>
@@ -515,8 +515,8 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
     "./widgets.js": "./widgets.js?v=11"
 } }
 </script>
-<script src="trees.js?v=23"></script>
-<script src="gloss.js?v=11"></script>
+<script src="trees.js?v=24"></script>
+<script src="gloss.js?v=12"></script>
 <script type="module" src="teach.js?v=11"></script>
 <script type="module" src="ipa-tab.js?v=11"></script>
 <script type="module" src="account.js?v=11"></script>

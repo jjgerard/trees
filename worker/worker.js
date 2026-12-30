@@ -1,4 +1,4 @@
-// Tree studio: photo -> labelled bracketing (default), glossed examples (mode: 'gloss'),
+// LingOnline: photo -> labelled bracketing (default), glossed examples (mode: 'gloss'),
 // IPA transcriptions (mode: 'ipa') or phonological rules (mode: 'rules').
 // A tiny Cloudflare Worker that holds the Anthropic API key so students don't need one.
 // It accepts one JPEG/PNG/WebP photo, asks a vision model to read the drawn tree, and returns the bracketing text.

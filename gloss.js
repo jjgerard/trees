@@ -1,4 +1,4 @@
-// Gloss studio: the "Glosses" tab of Tree studio.
+// The "Glosses" tab of LingOnline.
 // Interlinear glossed examples: each word of the example sits over its gloss, with a free translation under.
 // Typed or pasted (gb4e / linguex / expex), read from a photo, drawn as SVG, exported as SVG / PNG / PDF / LaTeX.
 // Self-contained, no build step. All sizes are in points (1 unit = 1 pt).
@@ -590,7 +590,7 @@ function setTab(tab, push) {
   body.classList.toggle('teach-tab', m);
   body.classList.toggle('ipa-tab', p);
   for (const b of $('seg-tab').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
-  document.title = g ? 'Gloss studio' : p ? 'IPA studio' : m ? 'Teaching – Tree studio' : 'Tree studio';
+  document.title = g ? 'Glosses – LingOnline' : p ? 'IPA – LingOnline' : m ? 'Teaching – LingOnline' : 'LingOnline';
   // a new history entry for each change of tab, so that Back returns to the tab before and does not leave the site
   const hash = g ? '#gloss' : m ? '#teach' : p ? '#ipa' : '';
   if (push && location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search);

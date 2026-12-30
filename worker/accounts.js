@@ -298,8 +298,8 @@ export async function accounts(path, req, env, json) {
     const code = sixDigits();
     await run(env, 'INSERT OR REPLACE INTO codes (email, hash, expires, attempts, sent) VALUES (?, ?, ?, 0, ?)', email, await sha(email + ':' + code), Date.now() + CODE_LIFE, Date.now());
     try {
-      await env.EMAIL.send({ from: env.MAIL_FROM, to: email, subject: `${code} is your Tree studio code`,
-        text: `Your Tree studio sign-in code is ${code}\n\nIt works for 15 minutes. If you did not ask for it, ignore this email.` });
+      await env.EMAIL.send({ from: env.MAIL_FROM, to: email, subject: `${code} is your LingOnline code`,
+        text: `Your LingOnline sign-in code is ${code}\n\nIt works for 15 minutes. If you did not ask for it, ignore this email.` });
     } catch (e) {
       console.log(e.code || e.message);
       await run(env, 'DELETE FROM codes WHERE email = ?', email);
@@ -346,7 +346,7 @@ export async function accounts(path, req, env, json) {
     if ((await licence(env, user)).renews) return json({ error: 'You already have a subscription. Cancel it before choosing another.' }, 409);
     const s = await paypal(env, '/v1/billing/subscriptions', {
       plan_id: planId, custom_id: user.id,
-      application_context: { brand_name: 'Tree studio', user_action: 'SUBSCRIBE_NOW', shipping_preference: 'NO_SHIPPING',
+      application_context: { brand_name: 'LingOnline', user_action: 'SUBSCRIBE_NOW', shipping_preference: 'NO_SHIPPING',
         return_url: env.SITE_URL + '?paid=1', cancel_url: env.SITE_URL + '?paid=0' },
     });
     const url = s.links?.find(l => l.rel === 'approve')?.href;
@@ -364,8 +364,8 @@ export async function accounts(path, req, env, json) {
     const what = plan ? `instructor licence for one semester, ${classSize(env, plan).seats} students` : `${p.photos} photos`;
     const o = await paypal(env, '/v2/checkout/orders', {
       intent: 'CAPTURE',
-      purchase_units: [{ custom_id: user.id, description: `Tree studio: ${what}`, amount: { currency_code: p.currency, value: p.price } }],
-      application_context: { brand_name: 'Tree studio', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING',
+      purchase_units: [{ custom_id: user.id, description: `LingOnline: ${what}`, amount: { currency_code: p.currency, value: p.price } }],
+      application_context: { brand_name: 'LingOnline', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING',
         return_url: env.SITE_URL + '?bought=1', cancel_url: env.SITE_URL + '?bought=0' },
     });
     const url = o.links?.find(l => l.rel === 'approve' || l.rel === 'payer-action')?.href;
