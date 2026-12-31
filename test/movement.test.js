@@ -46,3 +46,24 @@ test('arrows drawn on the page count as subscripts', () => {
   assert.ok(mark(toBracket(indexArrows(drawn, [['12', '4']])), week.questions[0].keys[0]).complete);
   assert.ok(!mark(toBracket(indexArrows(drawn, [])), week.questions[0].keys[0]).complete);
 });
+
+test('a moved phrase may be left as a bare t, or labelled', () => {
+  const key = "[CP [NP_j [N' [N What]]] [C' [C will_i] [IP [NP [N' [N Pat]]] [I' [I t_i] [VP [V' [V see] [NP t_j]]]]]]]";
+  const bare = key.replace('[NP t_j]', 't_j').replaceAll('I\' [I ', 'T\' [T ').replace('[IP ', '[TP ');
+  for (const tree of [key, bare]) {
+    const r = mark(tree, key);
+    assert.ok(r.complete, JSON.stringify(r.hints));
+    assert.ok(r.skills.complements.pass && r.skills.movement.pass);
+    assert.ok(r.nodes.every(n => n.id >= 0));
+  }
+  assert.equal(mark(bare, key).nodes.length, mark(key, key).nodes.length - 1);
+  // a head that moved still needs its head label, and the bare t must still be connected
+  assert.equal(mark(key.replace('[I t_i]', 't_i'), key).complete, false);
+  assert.equal(mark(key.replace('[NP t_j]', 't'), key).skills.movement.pass, false);
+});
+
+test('a hint about a silent stretch says where it is', () => {
+  const key = "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [NP t_j]]]]]";
+  const r = mark(key.replace('[NP t_j]', '[DP t_j]'), key);
+  assert.ok(r.hints.every(h => !h.message.includes('“”')), JSON.stringify(r.hints));
+});
