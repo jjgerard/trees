@@ -995,7 +995,7 @@ function classPage(root) {
   if (!course) return go({ v: 'home' }, { push: false });
   button(row(root), '← ' + course.title, () => go({ v: 'home' }), 'p-back');
   el('h1', {}, root, 'What students did');
-  cloud.resultsPanel(root, { course, go });
+  cloud.resultsPanel(root, { course, go, embedded: true });
 }
 
 const VIEWS = { student: studentPage, class: classPage, home, course: coursePage, lab: labPage, q: questionPage, handin: handInPage, start: startPage, edit: editPage,

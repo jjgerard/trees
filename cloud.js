@@ -124,30 +124,33 @@ export function editPanel(root, { course, redraw, state, save }) {
   });
 }
 
-export function resultsPanel(root, { course, go }) {
+// `embedded`: inside a learning system the page is only this, so the table is shown at once and needs no heading
+export function resultsPanel(root, { course, go, embedded = false }) {
   panel(root, box => {
-    el('h2', {}, box, 'Online class');
+    if (!embedded) el('h2', {}, box, 'Online class');
     if (!signedIn()) return needSignIn(box, 'Sign in to see the online gradebook.');
     const out = el('div', {}, box);
-    button(el('div', { className: 'p-row' }, box), 'Show the latest results', async () => {
+    const load = button(el('div', { className: 'p-row' }, box), embedded ? 'Refresh' : 'Show the latest results', async () => {
       const d = await call('/courses/gradebook', { id: course.id });
       out.textContent = '';
-      if (!d.rows.length) { el('p', { className: 'muted' }, out, 'No students have joined yet.'); return; }
+      if (!d.rows.length) { el('p', { className: 'muted' }, out, embedded ? 'No students have opened this yet.' : 'No students have joined yet.'); return; }
+      const emails = d.rows.some(r => r.email);
       el('p', { className: 'muted' }, out, 'Press a student’s name to see every answer they checked.');
       const t = el('table', { className: 'p-table p-book' }, el('div', { className: 'p-scroll' }, out));
       const head = el('tr', {}, t);
-      for (const h of ['Student', 'Email', ...d.course.weeks.map(w => w.title), 'Skills passed', 'Tries']) el('th', {}, head, h);
+      for (const h of ['Student', ...(emails ? ['Email'] : []), ...d.course.weeks.map(w => w.title), 'Skills passed', 'Tries']) el('th', {}, head, h);
       for (const r of d.rows) {
         const tr = el('tr', {}, t);
         const who = el('button', { type: 'button', className: 'p-link' }, el('td', {}, tr), r.number ? `${r.name} (${r.number})` : r.name);
         who.title = 'See every answer';
         who.onclick = () => go({ v: 'student', id: course.id, user: r.user });
-        el('td', {}, tr, r.email);
+        if (emails) el('td', {}, tr, r.email);
         for (const w of r.weeks) el('td', { className: w.total && w.done === w.total ? 'good' : '' }, tr, `${w.done}/${w.total}`);
         el('td', {}, tr, `${r.passed}/${r.skills.length}`);
         el('td', {}, tr, String(r.tries));
       }
       button(el('div', { className: 'p-row' }, out), 'Download as a spreadsheet (CSV)', async () => TS.download(new Blob(['\ufeff' + toCsv(d.course, d.rows)], { type: 'text/csv' }), 'results.csv'));
-    }, 'strong');
+    }, embedded ? '' : 'strong');
+    if (embedded) load.click();
   });
 }
