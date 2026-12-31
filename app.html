@@ -15,7 +15,8 @@
 <script>if (/[?&]try\b/.test(location.search)) document.body.classList.add('try');
 if (location.hash === '#gloss') document.body.classList.add('gloss-tab');
 else if (location.protocol !== 'file:' && /^#(ipa|phon)$/.test(location.hash)) document.body.classList.add('ipa-tab');
-else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.test(location.hash)) document.body.classList.add('teach-tab');</script>
+else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.test(location.hash)) document.body.classList.add('teach-tab');
+if (/[?&]lti=/.test(location.search)) document.body.classList.add('lti', 'teach-tab');   // opened inside a learning system: never the editor first</script>
 <div id="app">
 
   <header id="bar">
