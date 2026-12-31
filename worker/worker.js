@@ -99,7 +99,7 @@ export default {
       try { return await signin(path, req, env); } catch (e) { console.log(e.message); return Response.redirect(env.SITE_URL + '?signin=failed', 302); }
     }
     // a learning system sends the browser here, from its own pages: what is signed is checked, not where it came from
-    if (path.startsWith('/lti/') && path !== '/lti/session' && path !== '/lti/pick') {
+    if (path.startsWith('/lti/') && path !== '/lti/session' && path !== '/lti/pick' && path !== '/lti/edit') {
       if (!ltiOn(env)) return new Response('Not found', { status: 404 });
       try { return await ltiPages(path, req, env); } catch (e) { console.log(e.message); return new Response('Something went wrong. Open it again from your course.', { status: 500 }); }
     }

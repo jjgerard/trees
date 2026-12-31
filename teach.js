@@ -274,7 +274,11 @@ function coursePage(root) {
   if (next) button(bar, totals(src, course)[0] ? 'Carry on' : 'Start', () => go({ v: 'q', src, id, ...next }), 'strong');
   else say(root, 'Every question is done. Well done.', 'pass');
   if (ltiCode) el('p', { className: 'muted' }, root, course.online ? 'Your answers are saved, your teacher can see each one you check, and your mark goes to the course gradebook by itself.' : 'This is a preview. Nothing you do here is marked in the gradebook.');
-  if (ltiCode && !course.online) button(row(root), 'See what students did', () => go({ v: 'class', id }), 'strong');
+  if (ltiCode && !course.online) {
+    const tools = row(root);
+    button(tools, 'Edit these questions', () => go({ v: 'edit', id }), 'strong');
+    button(tools, 'See what students did', () => go({ v: 'class', id }));
+  }
   else if (course.online) el('p', { className: 'muted' }, root, 'This is an online class: your teacher sees your progress. There is nothing to send.');
   else if (src === 'joined') button(bar, 'Send my results to my teacher', () => go({ v: 'handin', id }), next ? '' : 'strong');
   if (src === 'tpl') button(bar, 'Teach with this: make my own copy', () => {
@@ -524,6 +528,7 @@ function addQuestion(course, week, q, replaceId) {
 function editPage(root) {
   const course = S.own[view.id];
   if (!course) return go({ v: 'home' }, { push: false });
+  if (ltiCode) return ltiEditPage(root, course);
   crumb(root, 'Teaching home', { v: 'home' });
   const title = el('input', { type: 'text', value: course.title, maxLength: 120, className: 'p-h1' }, el('label', { className: 'f' }, root, 'Course name'));
   title.oninput = () => { course.title = title.value; save(); };
@@ -624,6 +629,53 @@ function editPage(root) {
     if (!ask(`Delete “${course.title}”, its questions and the results you have collected? It cannot be undone.`)) return;
     delete S.own[course.id]; delete S.submissions[course.id]; save(); go({ v: 'home' });
   }, 'p-quiet');
+}
+
+// The questions of one item in a learning system. Every change is sent as soon as it is made: there is nothing to forget.
+function ltiEditPage(root, course) {
+  button(row(root), '← Done', () => go({ v: 'home' }), 'p-back');
+  el('h1', {}, root, 'Edit these questions');
+  el('p', { className: 'muted' }, root, 'Changes are saved by themselves, and students see them the next time they open this. A student who has already answered a question you change will need to answer it again.');
+  const status = el('div', {}, root);
+  sendEdit(course, status);
+  for (const week of course.weeks) {
+    if (!week.questions.length) el('p', { className: 'muted' }, root, 'No questions.');
+    week.questions.forEach((q, i) => {
+      const line = row(root, 'p-item');
+      const what = el('div', {}, line);
+      el('b', {}, what, `${i + 1}. ${titleOf(q)}`);
+      el('small', { className: 'muted' }, what, TYPES[q.type].name);
+      button(line, 'Change', () => go(q.type === 'tree' ? { v: 'tree', id: course.id, wid: week.id, qid: q.id } : { v: 'form', id: course.id, wid: week.id, type: q.type, qid: q.id }));
+      const up = button(line, '↑', () => { week.questions.splice(i - 1, 0, ...week.questions.splice(i, 1)); redraw(); });
+      up.disabled = !i; up.setAttribute('aria-label', 'Move up');
+      button(line, 'Delete', () => { S.removed = { cid: course.id, wid: week.id, i, q: week.questions.splice(i, 1)[0] }; redraw(); });
+    });
+    if (S.removed?.cid === course.id && S.removed.wid === week.id && S.removed.q) {
+      button(row(root), `Undo: put back “${titleOf(S.removed.q).slice(0, 40)}”`, () => { week.questions.splice(S.removed.i, 0, S.removed.q); S.removed = null; redraw(); });
+    }
+    const add = row(root);
+    button(add, '+ Add a question', () => go({ v: 'pick', id: course.id, wid: week.id }), 'strong');
+    button(add, '+ Pick from ready-made questions', () => go({ v: 'bank', id: course.id, wid: week.id }));
+  }
+}
+let ltiSent = '';                                                                  // the questions as the server has them
+async function sendEdit(course, status) {
+  const now = JSON.stringify(course.weeks);
+  if (now === ltiSent) return;
+  if (!course.weeks.some(w => w.questions.length)) return void say(status, 'Not saved: keep at least one question. Students still see the old ones.', 'fail');
+  say(status, 'Saving…');
+  try {
+    await ltiCall('/lti/edit', { pick: lti.pick, id: course.id, course }, lti.token);
+    ltiSent = now;
+    lti.course = { ...lti.course, weeks: course.weeks };
+    try { sessionStorage.setItem('trees-studio-lti ' + ltiCode, JSON.stringify(lti)); } catch (e) { /* storage blocked */ }
+    status.textContent = '';
+    say(status, '✓ Saved', 'pass');
+  } catch (e) {
+    status.textContent = '';
+    say(status, 'Not saved. ' + e.message, 'fail');
+    button(row(status), 'Try again', redraw);
+  }
 }
 
 // ---------------------------------------------------------------- adding questions
@@ -1074,7 +1126,10 @@ async function ltiStart() {
       S.joined = { [d.course.id]: d.course };
       const r = await ltiCall('/courses/list', {}, d.token);
       for (const e of r.enrolled) if (e.course.id === d.course.id) { S.joined[e.course.id] = e.course; S.progress[e.course.id] = e.progress; }
-    } else if (d.mode === 'preview') S.own = { [d.course.id]: readCourse(d.course) };
+    } else if (d.mode === 'preview') {
+      S.own = { [d.course.id]: readCourse(d.course) };
+      ltiSent = JSON.stringify(S.own[d.course.id].weeks);
+    }
     if (d.course) try { S.drafts = JSON.parse(localStorage.getItem(ltiDrafts())) || {}; } catch (e) { /* storage blocked */ }
     // questions without their answers can only be marked by the server
     if (d.mode === 'preview' && !d.answers) { lti = null; ltiProblem = 'Only the instructor who added this item can preview it. Students can open it as usual.'; }

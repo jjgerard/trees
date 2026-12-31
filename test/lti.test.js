@@ -138,3 +138,17 @@ test('the instructor who added the item sees every try, and nobody else does', a
   assert.equal((await s.api('/courses/student', { id: kim.course.id, user: book.rows[0].user }, kim.token)).status, 404);
   assert.equal((await s.api('/courses/gradebook', { id: kim.course.id }, kim.token)).status, 404);
 });
+
+test('the instructor who added the item can change its questions, and students get the change', async () => {
+  const s = setup(), run = await s.newRun(), item = await s.add(run, { template: syntax.id, week: week.id });
+  const kim = await s.open(run, 'aoife', item);
+  const teacher = await s.open(run, 'instructor', item);
+  const course = { ...teacher.course, weeks: [{ ...teacher.course.weeks[0], questions: teacher.course.weeks[0].questions.slice(0, 2) }] };
+  const change = { pick: teacher.pick, id: teacher.course.id, course };
+  assert.equal((await s.api('/lti/edit', change, kim.token)).status, 401, 'not for a student');
+  assert.equal((await s.api('/lti/edit', { ...change, course: { ...course, weeks: [{ ...course.weeks[0], questions: [] }] } }, teacher.token)).status, 400);
+  assert.equal((await s.api('/lti/edit', change, teacher.token)).status, 200);
+  assert.equal((await s.open(run, 'aoife', item)).course.weeks[0].questions.length, 2);
+  // a second course holding the same item is brought up to date when next opened
+  assert.equal((await s.api('/courses/list', {}, kim.token)).enrolled[0].course.weeks[0].questions.length, 2);
+});

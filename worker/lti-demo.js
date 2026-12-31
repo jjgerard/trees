@@ -48,7 +48,7 @@ async function home(env, origin, id, added) {
   const open = (who, item) => `${origin}/lti/demo?run=${id}&who=${who}${item ? '&item=' + item : ''}`;
   const fresh = list.find(it => it.key === added);
   const content = list.map(it => `<div class="row"><b>${escape(it.title)}</b><span>
-    <a class="btn" href="${open('instructor', it.key)}">Preview as instructor</a>
+    <a class="btn" href="${open('instructor', it.key)}">Preview or edit (instructor)</a>
     <a class="btn full" href="${open('aoife', it.key)}">Open as Aoife (student)</a>
     <a class="btn full" href="${open('ben', it.key)}">Open as Ben (student)</a></span></div>`).join('');
   const grades = list.length ? `<table><tr><th>Student</th>${list.map(it => `<th>${escape(it.title)} (out of 100)</th>`).join('')}</tr>${['aoife', 'ben'].map(who =>

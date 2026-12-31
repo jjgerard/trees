@@ -106,7 +106,9 @@ async function launch(env, origin, form) {
     // each course in the learning system gets its own class, even when it was copied from another
     const id = 'lti' + (await sha(pick.id + '|' + context)).slice(0, 32);
     const body = JSON.parse(pick.body);
-    await run(env, 'INSERT OR IGNORE INTO courses (id, owner_id, title, code, body, updated) VALUES (?, ?, ?, ?, ?, ?)', id, pick.owner_id, body.title, random(16), pick.body, Date.now());
+    // brought up to date each time it is opened: the instructor may have changed the questions since
+    await run(env, 'INSERT INTO courses (id, owner_id, title, code, body, updated) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, body = excluded.body, updated = excluded.updated',
+      id, pick.owner_id, body.title, random(16), pick.body, Date.now());
     const owner = pick.owner_id === userId;
     if (!teacher) {
       await run(env, 'INSERT INTO enrolments (course, user_id, name, number, joined) VALUES (?, ?, ?, ?, ?) ON CONFLICT (course, user_id) DO UPDATE SET name = excluded.name',
@@ -120,7 +122,7 @@ async function launch(env, origin, form) {
     }
     // an instructor tries it with the answers only if the questions are theirs
     data = { mode: teacher ? 'preview' : 'student', course: { ...body, id, ...(teacher ? {} : { online: true }),
-      weeks: teacher && owner ? body.weeks : body.weeks.map(w => ({ ...w, questions: w.questions.map(redact) })) }, answers: teacher && owner };
+      weeks: teacher && owner ? body.weeks : body.weeks.map(w => ({ ...w, questions: w.questions.map(redact) })) }, answers: teacher && owner, ...(teacher && owner ? { pick: pick.id } : {}) };
   } else return problem('LingOnline cannot open that kind of link.');
 
   const code = random(32);
@@ -193,6 +195,21 @@ export async function ltiApi(path, req, env, json) {
       ...(at.data !== null ? { [DL + 'data']: at.data } : {}),
       [DL + 'content_items']: [{ type: 'ltiResourceLink', title, url: origin + '/lti/launch', custom: { pick: id }, lineItem: { scoreMaximum: 100, label: title } }] });
     return json({ url: at.returnUrl, jwt, title });
+  }
+  // the instructor changing the questions of an item they added: every course it is in gets them
+  if (path === '/lti/edit') {
+    const user = await userOf(req, env);
+    const pick = user && await one(env, 'SELECT id, body FROM lti_picks WHERE id = ? AND owner_id = ?', String(body.pick || ''), user.id);
+    if (!pick) return json({ error: gone }, 401);
+    let course;
+    try { course = readCourse(body.course); } catch (e) { return json({ error: e.message }, 400); }
+    if (!course.weeks.some(w => w.questions.length)) return json({ error: 'Keep at least one question.' }, 400);
+    const title = JSON.parse(pick.body).title;                                   // the name the gradebook already has
+    const stored = JSON.stringify({ ...shareable(course), title });
+    if (stored.length > 600_000) return json({ error: 'That is too big.' }, 413);
+    await run(env, 'UPDATE lti_picks SET body = ? WHERE id = ?', stored, pick.id);
+    await run(env, 'UPDATE courses SET body = ?, updated = ? WHERE id = ? AND owner_id = ?', stored, Date.now(), String(body.id || ''), user.id);
+    return json({ ok: true });
   }
   return json({ error: 'Not found' }, 404);
 }
