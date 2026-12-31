@@ -5,6 +5,7 @@
 // Nothing is stored; photos are forwarded to the model provider and discarded.
 // Optionally the photo features are for subscribers only (accounts.js).
 import { coursesOn } from './courses.js';
+import { ltiOn, ltiPages, ltiApi } from './lti.js';
 import { paid, accounts, webhook, signin, providers, userOf, standing, takePhoto, plans, pack } from './accounts.js';
 
 const MAX_B64 = 4_000_000;                       // ~3 MB of image after base64
@@ -97,6 +98,11 @@ export default {
       if (env.LIMITER && !(await env.LIMITER.limit({ key: 'signin ' + (req.headers.get('CF-Connecting-IP') || 'anon') })).success) return new Response('Too many tries. Wait a minute.', { status: 429 });
       try { return await signin(path, req, env); } catch (e) { console.log(e.message); return Response.redirect(env.SITE_URL + '?signin=failed', 302); }
     }
+    // a learning system sends the browser here, from its own pages: what is signed is checked, not where it came from
+    if (path.startsWith('/lti/') && path !== '/lti/session' && path !== '/lti/pick') {
+      if (!ltiOn(env)) return new Response('Not found', { status: 404 });
+      try { return await ltiPages(path, req, env); } catch (e) { console.log(e.message); return new Response('Something went wrong. Open it again from your course.', { status: 500 }); }
+    }
     const origin = req.headers.get('Origin') || '';
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     const ok = allowed.includes(origin);
@@ -117,10 +123,16 @@ export default {
 
     // per-visitor rate limit (see the [[unsafe.bindings]] / ratelimits block in wrangler.toml)
     // (the photo limit: a whole class answering from one university address must not run into it)
-    if (env.LIMITER && !path.startsWith('/courses/')) {
+    if (env.LIMITER && !path.startsWith('/courses/') && !path.startsWith('/lti/')) {
       const ip = req.headers.get('CF-Connecting-IP') || 'anon';
       const { success } = await env.LIMITER.limit({ key: ip });
       if (!success) return json({ error: 'Too many photos just now. Wait a minute and try again.' }, 429);
+    }
+
+    if (path.startsWith('/lti/')) {
+      if (!ltiOn(env)) return json({ error: 'Not found' }, 404);
+      try { return await ltiApi(path, req, env, json); }
+      catch (e) { console.log(e.message); return json({ error: 'Something went wrong. Open it again from your course.' }, 502); }
     }
 
     let user = null, now = null, taken = null;

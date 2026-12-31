@@ -545,3 +545,6 @@ button.p-quiet, .p-wrap button.p-quiet { border-color: transparent; background: 
 .p-option input[type=text] { flex: 1; min-width: 0; }
 /* the question you are on stays readable once it is done */
 .p-wrap .p-qnav button.on.done, #mk-pad .p-qnav button.on.done { background: var(--accent); color: #fff; }
+
+/* opened inside a learning system: it has its own menus */
+body.lti:not(.tree-q) #bar, body.lti #bar .brand, body.lti #seg-tab, body.lti #btn-about, body.lti #btn-help, body.lti #btn-export, body.lti #btn-newtree { display: none !important; }

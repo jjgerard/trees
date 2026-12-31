@@ -1,5 +1,18 @@
 # Plan: Blackboard integration (LTI 1.3)
 
+## Where it has got to
+
+Built and tested against the practice learning system (`/lti/demo`): launch, week picker (ready-made weeks, or a course file), marks to the gradebook. Code: `worker/lti.js`, `worker/lti-demo.js`, `worker/schema-lti.sql`, `test/lti.test.js`.
+
+Not done, and needed before a real Blackboard:
+
+- The launch is not tied to the browser that started it (the spec's cookie or platform-storage check).
+- Not yet run against the 1EdTech reference platform or a Blackboard test site.
+- "Connect my LingOnline account" in the picker (a course file does the job for now).
+- Privacy page wording, registration at the Anthology developer portal.
+
+To switch on: `npx wrangler d1 execute trees-accounts --remote --file=schema-lti.sql`, set the `LTI_KEY` secret (an RSA private key as JWK), `LTI_DEMO = "true"` while demonstrating, deploy. An institution is then one row in `lti_platforms`.
+
 An instructor adds LingOnline to a Blackboard course, picks a week of questions, and marks appear in the Blackboard
 gradebook. Students have no separate sign-in or class code. **Nothing here is built yet.**
 

@@ -1,6 +1,7 @@
 // Accounts and PayPal subscriptions for the photo features. People sign in with Microsoft, Google or a code sent by email (no passwords here);
 // PayPal is the record of who has paid, and is asked again whenever a webhook says something changed.
 import { courses, coursesOn, forget } from './courses.js';
+import { ltiOn, pushScore } from './lti.js';
 import { stats } from './stats.js';
 
 const DAY = 864e5, SIGNIN_LIFE = 10 * 60e3, CODE_LIFE = 15 * 60e3, SESSION_LIFE = 90 * DAY;
@@ -19,7 +20,7 @@ const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args
 export async function userOf(req, env) {
   const token = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '')?.[1];
   if (!token) return null;
-  return one(env, 'SELECT u.id, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha(token), Date.now());
+  return one(env, 'SELECT u.id, u.email, u.verified, u.provider FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha(token), Date.now());
 }
 
 // The plans. There are two sizes of instructor's licence, each with its own number of students and of photos a semester shared
@@ -164,12 +165,12 @@ const to = url => new Response(null, { status: 302, headers: { Location: url, 'C
 const claims = jwt => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
 
 // the account for this way of signing in, made the first time
-async function account(env, provider, subject, email, verified) {
+export async function account(env, provider, subject, email, verified) {
   await run(env, `INSERT INTO users (id, provider, subject, email, verified, created) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (provider, subject) DO UPDATE SET email = excluded.email, verified = excluded.verified`, random(16), provider, subject, email, verified, Date.now());
   return one(env, 'SELECT id FROM users WHERE provider = ? AND subject = ?', provider, subject);
 }
-async function session(env, userId) {
+export async function session(env, userId) {
   const token = random(32);
   await run(env, 'DELETE FROM sessions WHERE expires < ?', Date.now());
   await run(env, 'INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)', await sha(token), userId, Date.now() + SESSION_LIFE);
@@ -348,9 +349,15 @@ export async function accounts(path, req, env, json) {
   const user = await userOf(req, env);
   if (!user) return json({ error: 'Please sign in.', code: 'signin' }, 401);
 
+  // a session from a learning system is for the work it was opened for, nothing else on the site
+  if (user.provider === 'lti' && !['/courses/list', '/courses/attempt', '/signout', '/delete'].includes(path)) return json({ error: 'Not available from inside a course.' }, 403);
+
   if (path.startsWith('/courses/')) {
     if (!coursesOn(env) || req.method !== 'POST') return json({ error: 'Not found' }, 404);
-    return json(...await courses(path, env, user, body));
+    const [answer, status] = await courses(path, env, user, body);
+    // a class opened from a learning system: its mark goes back there
+    if (path === '/courses/attempt' && answer.result && !answer.result.unready && ltiOn(env)) await pushScore(env, new URL(req.url).origin, String(body.id), user.id);
+    return json(answer, status);
   }
 
   // the owner's dashboard: to anyone else there is no such thing
@@ -441,6 +448,7 @@ export async function accounts(path, req, env, json) {
   if (path === '/delete' && req.method === 'POST') {
     await cancel(env, user);                                 // never leave someone paying for an account that is gone
     if (coursesOn(env)) await forget(env, user.id);
+    if (ltiOn(env)) for (const [t, c] of [['lti_grades', 'user_id'], ['lti_codes', 'user_id'], ['lti_picks', 'owner_id']]) await run(env, `DELETE FROM ${t} WHERE ${c} = ?`, user.id);
     await run(env, 'DELETE FROM codes WHERE email = ?', user.email);
     for (const t of ['sessions', 'subscriptions', 'logins', 'members', 'usage', 'orders']) await run(env, `DELETE FROM ${t} WHERE user_id = ?`, user.id);
     for (const t of ['members', 'classes']) await run(env, `DELETE FROM ${t} WHERE owner_id = ?`, user.id);

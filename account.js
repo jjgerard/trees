@@ -259,7 +259,7 @@ async function returned() {
 
 async function start() {
   const everyone = () => document.body.classList.remove('no-photo');       // no accounts: the buttons are for all
-  if (document.body.classList.contains('try')) return;       // the front page's sample: no accounts, no photos
+  if (document.body.classList.contains('try') || document.body.classList.contains('lti')) return;   // (lti: signed in by the learning system)       // the front page's sample: no accounts, no photos
   if (!API) return everyone();
   try {
     const r = await fetch(API + '/config');

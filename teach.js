@@ -15,7 +15,12 @@ import * as cloud from './cloud.js';
 
 const page = document.getElementById('t-page');
 const side = document.getElementById('mk-pad');
-const STORE = 'trees-studio-teach-v1';
+// Opened from a learning system such as Blackboard (worker/lti.js): inside its page, signed in already, one week to do.
+// What is done there is kept apart, so it never mixes with the person's own classes on this site.
+const ltiCode = new URLSearchParams(location.search).get('lti');
+let lti = null;                                                              // what the launch said, and the session
+if (ltiCode) document.body.classList.add('lti', 'teach-tab');
+const STORE = ltiCode ? 'trees-studio-lti-v1' : 'trees-studio-teach-v1';
 const $ = id => document.getElementById(id);
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const today = () => new Date().toLocaleDateString();
@@ -23,11 +28,13 @@ const today = () => new Date().toLocaleDateString();
 // ---------------------------------------------------------------- what is kept in this browser
 let S = { name: '', number: '', joined: {}, own: {}, progress: {}, drafts: {}, submissions: {}, carried: [], removed: null };
 function load() {
+  if (ltiCode) return;                                                      // the learning system's launch says what there is
   try { const saved = JSON.parse(localStorage.getItem(STORE)); if (saved) return Object.assign(S, saved); } catch (e) { /* unreadable */ }
   carryOver();
 }
 let warned = false;
 function save() {
+  if (ltiCode) return;
   try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {
     if (!warned) { warned = true; TS.toast('This browser is not saving your work. Do not close the page until you have sent or downloaded it.'); }
   }
@@ -97,6 +104,7 @@ function render() {
   page.textContent = '';
   side.textContent = '';
   const root = el('div', { className: 'p-wrap' }, page);
+  if (ltiCode && (view.v === 'home' || !lti)) return ltiHome(root);
   (VIEWS[view.v] || VIEWS.home)(root);
 }
 
@@ -251,16 +259,17 @@ function coursePage(root) {
   const { src, id } = view, course = courseOf(src, id);
   if (!course) return go({ v: 'home' }, { push: false });
   const progress = progressOf(src, id);
-  crumb(root, src === 'own' ? 'Back to editing' : 'Teaching home', src === 'own' ? { v: 'edit', id } : { v: 'home' });
+  if (!ltiCode) crumb(root, src === 'own' ? 'Back to editing' : 'Teaching home', src === 'own' ? { v: 'edit', id } : { v: 'home' });
   el('h1', {}, root, course.title);
-  if (src === 'own') say(root, 'This is what your students see. Your answers here are only a try-out.');
+  if (src === 'own' && !ltiCode) say(root, 'This is what your students see. Your answers here are only a try-out.');
   if (course.about) el('p', { className: 'muted' }, root, course.about);
   meter(row(root), ...totals(src, course));
   const next = nextQuestion(course, progress);
   const bar = row(root);
   if (next) button(bar, totals(src, course)[0] ? 'Carry on' : 'Start', () => go({ v: 'q', src, id, ...next }), 'strong');
   else say(root, 'Every question is done. Well done.', 'pass');
-  if (course.online) el('p', { className: 'muted' }, root, 'This is an online class: your teacher sees your progress. There is nothing to send.');
+  if (ltiCode) el('p', { className: 'muted' }, root, course.online ? 'Your answers are saved, and your mark goes to the course gradebook by itself.' : 'This is a preview. Nothing you do here is marked in the gradebook.');
+  else if (course.online) el('p', { className: 'muted' }, root, 'This is an online class: your teacher sees your progress. There is nothing to send.');
   else if (src === 'joined') button(bar, 'Send my results to my teacher', () => go({ v: 'handin', id }), next ? '' : 'strong');
   if (src === 'tpl') button(bar, 'Teach with this: make my own copy', () => {
     const c = copyCourse(course); delete c.about; delete c.subject;
@@ -285,7 +294,7 @@ function coursePage(root) {
       el('small', { className: 'muted' }, b, TYPES[q.type].name);
     });
   }
-  if (src === 'joined') button(row(root), course.online ? 'Leave this class' : 'Remove this class', async () => {
+  if (src === 'joined' && !ltiCode) button(row(root), course.online ? 'Leave this class' : 'Remove this class', async () => {
     if (!ask(course.online ? `Leave “${course.title}”? Your answers are deleted, here and for your teacher.` : `Remove “${course.title}” and your answers to it from this computer? Send your results first if you need to.`)) return;
     if (course.online) try { await cloud.leave(id); } catch (e) { window.alert(e.message); return; }
     delete S.joined[id]; delete S.progress[id]; save(); go({ v: 'home' });
@@ -918,6 +927,85 @@ function joinPage(root) {
 const VIEWS = { home, course: coursePage, lab: labPage, q: questionPage, handin: handInPage, start: startPage, edit: editPage,
   pick: pickPage, bank: bankPage, form: formPage, tree: treePage, results: resultsPage, join: joinPage };
 
+// ---------------------------------------------------------------- opened from a learning system
+let ltiProblem = '';
+function ltiHome(root) {
+  if (!lti) { el('p', { className: ltiProblem ? 'p-say fail' : 'muted' }, root, ltiProblem || 'Opening…'); return; }
+  if (lti.mode !== 'pick') {
+    view = { v: 'course', src: lti.mode === 'student' ? 'joined' : 'own', id: lti.course.id };
+    return coursePage(root);
+  }
+  el('h1', {}, root, 'Add exercises to your course');
+  el('p', { className: 'muted' }, root, 'Choose one week. Students do it inside your course, it is marked for them, and the mark goes to your gradebook.');
+  const out = el('div');
+  const add = async (course, week) => {
+    out.textContent = '';
+    say(out, 'Adding…');
+    try {
+      const d = await ltiCall('/lti/pick', { week, ...course }, lti.token);
+      // the learning system takes its answer as a form sent from this page
+      const f = el('form', { method: 'post', action: d.url, hidden: true }, document.body);
+      el('input', { type: 'hidden', name: 'JWT', value: d.jwt }, f);
+      f.submit();
+    } catch (e) { out.textContent = ''; say(out, e.message, 'fail'); }
+  };
+  const list = (title, weeks, source) => {
+    el('h2', {}, root, title);
+    for (const w of weeks.filter(w => w.questions)) {
+      const box = card(root);
+      button(box, w.title, () => add(source, w.id), 'p-title');
+      el('div', { className: 'muted' }, box, plural(w.questions, 'question'));
+    }
+  };
+  root.append(out);
+  for (const c of lti.mine || []) list(c.title, c.weeks.map(w => ({ id: w.id, title: w.title, questions: w.questions.length })), { course: c });
+  el('h2', {}, root, 'My own questions');
+  el('p', { className: 'muted' }, root, 'On lingonline.org, open your course and press “Save a backup of this course”. Then choose that file here.');
+  fileInput(row(root), 'Choose a course file…', '.json', false, async ([f]) => {
+    try { lti.mine = [readCourse(JSON.parse(await f.text()))]; redraw(); }
+    catch (e) { out.textContent = ''; say(out, e instanceof SyntaxError ? 'That file is not a course.' : e.message, 'fail'); }
+  });
+  for (const t of lti.readyMade) list(`Ready-made: ${t.title}`, t.weeks, { template: t.id });
+}
+async function ltiCall(path, body, token) {
+  let r;
+  try {
+    r = await fetch(TS.PHOTO_ENDPOINT + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
+  } catch (e) { throw new Error('No connection. Check your internet and try again.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong. Open it again from your course.');
+  return d;
+}
+// swaps the launch code for a session and shows what was asked for
+async function ltiStart() {
+  openTeachTab();
+  view = { v: 'home' };
+  render();
+  try {
+    // the code works once: what it gave is kept for this window, so that reloading it still works
+    const kept = 'trees-studio-lti ' + ltiCode;
+    let d = null;
+    try { d = JSON.parse(sessionStorage.getItem(kept)); } catch (e) { /* storage blocked */ }
+    if (!d) {
+      d = await ltiCall('/lti/session', { code: ltiCode });
+      try { sessionStorage.setItem(kept, JSON.stringify(d)); } catch (e) { /* storage blocked */ }
+    }
+    const headers = () => ({ Authorization: 'Bearer ' + d.token });
+    TS.account = { headers, signIn: () => TS.toast('Close this and open it again from your course'), check: () => false, refused: () => false };
+    lti = d;
+    if (d.mode === 'student') {
+      S.joined = { [d.course.id]: d.course };
+      const r = await ltiCall('/courses/list', {}, d.token);
+      for (const e of r.enrolled) if (e.course.id === d.course.id) { S.joined[e.course.id] = e.course; S.progress[e.course.id] = e.progress; }
+    } else if (d.mode === 'preview') S.own = { [d.course.id]: readCourse(d.course) };
+    // questions without their answers can only be marked by the server
+    if (d.mode === 'preview' && !d.answers) { lti = null; ltiProblem = 'Only the instructor who added this item can preview it. Students can open it as usual.'; }
+  } catch (e) { ltiProblem = e.message; }
+  view = { v: 'home' };
+  history.replaceState({ teach: view }, '', location.search + '#teach');
+  render();
+}
+
 // ---------------------------------------------------------------- start
 if (TS?.editor) {
   load();
@@ -934,6 +1022,7 @@ if (TS?.editor) {
   // back from signing in: return to the page it was asked for on (done before account.js clears the address)
   let back = null;
   if (new URLSearchParams(location.search).has('signin')) try { back = JSON.parse(sessionStorage.getItem('trees-studio-return')); } catch (e) { /* none */ }
-  if (back) { openTeachTab(); view = back; history.replaceState({ teach: view }, '', '#teach'); render(); }
+  if (ltiCode) ltiStart();
+  else if (back) { openTeachTab(); view = back; history.replaceState({ teach: view }, '', '#teach'); render(); }
   else if (!(await fromLink()) && onTab()) { history.replaceState({ teach: view }, '', '#teach'); render(); }
 }

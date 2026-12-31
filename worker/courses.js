@@ -17,7 +17,7 @@ const forStudent = (row, course) => ({ ...course, id: row.id, online: true,
   weeks: course.weeks.map(w => ({ ...w, questions: w.questions.map(redact) })) });
 
 // what one student has done, in the shape the page keeps, leaving out answers to questions that have since changed
-async function progressOf(env, course, id, userId) {
+export async function progressOf(env, course, id, userId) {
   const mine = {};
   const questions = new Map(course.weeks.flatMap(w => w.questions).map(q => [q.id, q]));
   for (const a of await all(env, 'SELECT question, hash, entry FROM attempts WHERE course = ? AND user_id = ?', id, userId)) {
