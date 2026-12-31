@@ -120,4 +120,4 @@ wrangler secret put CF_ACCOUNT_ID     # your Cloudflare account ID
 wrangler secret put CF_SITE_TAG       # the site's siteTag, in the address bar of its Web Analytics page; not the token in analytics.js
 ```
 
-Visits are counted for `lingonline.org` and `jjgerard.github.io/trees/` only. If the site moves, set `SITE_PATHS` (the same form, comma separated).
+Visits are counted for every site listed in `SITES` in `stats.js`. Each needs the script from `analytics.js` on its pages.

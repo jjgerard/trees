@@ -74,14 +74,18 @@ async function online(env) {
 const FIELDS = { countries: 'countryName', pages: 'requestPath', referrers: 'refererHost', devices: 'deviceType', browsers: 'userAgentBrowser', systems: 'userAgentOs' };
 const text = v => JSON.stringify(String(v).slice(0, 300));          // a JSON string is a GraphQL string
 
-// Only this site. The same counting code may be on other projects at the same github.io address, and copies
-// being tried out on someone's computer are counted too, so each address is named, with its folder if it has one.
-function ours(env) {
-  const sites = (env.SITE_PATHS || 'lingonline.org/,jjgerard.github.io/trees/').split(',').map(s => s.trim()).filter(Boolean);
-  return '{ OR: [' + sites.map(s => {
-    const slash = s.indexOf('/'), host = slash < 0 ? s : s.slice(0, slash), path = slash < 0 ? '/' : s.slice(slash);
-    return `{ requestHost: ${text(host)}, requestPath_like: ${text(path + '%')} }`;
-  }).join(', ') + '] }';
+// The sites that carry the counting code, and where each is served. Copies being tried out on someone's computer are
+// counted too, so only these addresses are asked for. To add a site, give it a line here.
+const HOST = 'jjgerard.github.io/';
+const SITES = { LingOnline: ['lingonline.org/', HOST + 'trees/'],
+  ...Object.fromEntries(['ai-teaching-use-cases', 'animal-language', 'games', 'language-atlas', 'northern-ireland', 'research-toolkit',
+    'shapes', 'timetables', 'trial-and-error'].map(name => [name, [HOST + name + '/']])) };
+const split = address => { const i = address.indexOf('/'); return [address.slice(0, i), address.slice(i)]; };
+const siteOf = (host, path) => Object.keys(SITES).find(name => SITES[name].some(a => { const [h, p] = split(a); return h === host && path.startsWith(p); }));
+// every site, or just the one chosen
+function ours(chosen) {
+  const addresses = Object.hasOwn(SITES, chosen || '') ? SITES[chosen] : Object.values(SITES).flat();
+  return '{ OR: [' + addresses.map(a => { const [host, path] = split(a); return `{ requestHost: ${text(host)}, requestPath_like: ${text(path + '%')} }`; }).join(', ') + '] }';
 }
 
 // -> { hourly, now, before (totals), series, earlier (the period before, point for point), countries, pages, ... }
@@ -90,7 +94,7 @@ async function visits(env, { days, before }, { filters = {}, bots = false }) {
   if (!key || !account || !site) return { off: true };
   const hourly = days.length <= 7, pick = 'rumPageloadEventsAdaptiveGroups';
   const where = span => {
-    const and = [ours(env), `{ siteTag: ${text(site)} }`, `{ date_geq: ${text(span[0])}, date_leq: ${text(span.at(-1))} }`];
+    const and = [ours(filters?.sites), `{ siteTag: ${text(site)} }`, `{ date_geq: ${text(span[0])}, date_leq: ${text(span.at(-1))} }`];
     if (!bots) and.push('{ userAgentBrowser_neq: "ChromeHeadless" }');
     for (const [name, field] of Object.entries(FIELDS)) if (typeof filters?.[name] === 'string') and.push(`{ ${field}: ${text(filters[name])} }`);
     return `filter: { AND: [${and.join(', ')}] }`;
@@ -99,6 +103,7 @@ async function visits(env, { days, before }, { filters = {}, bots = false }) {
   const ask = (name, span, dimension, limit, order) => `${name}: ${pick}(limit: ${limit}, ${where(span)}${order ? `, orderBy: [${order}]` : ''}) { count sum { visits }${dimension ? ` dimensions { ${dimension} }` : ''} }`;
   const query = `query { viewer { accounts(filter: { accountTag: ${text(account)} }) {
     ${ask('series', days, at, 5000)} ${ask('earlier', before, at, 5000)}
+    ${ask('sites', days, 'requestHost requestPath', 5000)}
     ${Object.entries(FIELDS).map(([name, field]) => ask(name, days, field, 25, name === 'pages' ? 'count_DESC' : 'sum_visits_DESC')).join(' ')}
   } } }`;
   const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST',
@@ -115,7 +120,15 @@ async function visits(env, { days, before }, { filters = {}, bots = false }) {
   const series = points(days, got.series), earlier = points(before, got.earlier);
   const totals = list => list.reduce((n, p) => ({ visits: n.visits + p.visits, views: n.views + p.views }), { visits: 0, views: 0 });
   const table = name => got[name].map(g => ({ key: g.dimensions[FIELDS[name]], visits: g.sum.visits, views: g.count }));
-  return { hourly, now: totals(series), before: totals(earlier), series, earlier,
+  // Cloudflare knows addresses and paths, not sites, so those are added up here
+  const sites = new Map();
+  for (const g of got.sites) {
+    const key = siteOf(g.dimensions.requestHost, g.dimensions.requestPath);
+    if (!key) continue;
+    const s = sites.get(key) || { key, visits: 0, views: 0 };
+    s.visits += g.sum.visits; s.views += g.count; sites.set(key, s);
+  }
+  return { sites: [...sites.values()].sort((a, b) => b.views - a.views), hourly, now: totals(series), before: totals(earlier), series, earlier,
     ...Object.fromEntries(Object.keys(FIELDS).map(name => [name, table(name)])) };
 }
 
