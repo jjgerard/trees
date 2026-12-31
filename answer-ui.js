@@ -108,7 +108,7 @@ const WIDGETS = {
     el('p', {}, box, 'Build the tree on the drawing:');
     const ol = el('ol', { className: 'steps' }, box);
     el('li', {}, ol, 'Click a word.');
-    el('li', {}, ol, 'Click a category letter (N, V, D…), then XP, X′ or X° to put that part above the word. To stack another part on top, drag it from the left to just above.');
+    el('li', {}, ol, 'Click a category letter (N, V, D…), then XP, X′ or X° to put that part above the word. To stack another part on top, drag it from Parts and drop it just above.');
     el('li', {}, ol, 'Drag one piece just under another to join them, until there is one tree. Then press Check.');
     if (q.hidden ? q.move : q.keys.some(hasMovement)) el('p', { className: 'p-say' }, box,
       'Something moves in this sentence. Press t (under Words & labels, on the left) to mark where it started, and build over the t like a word. To connect them, click the t, press the arrow button beside it, then click the word or phrase that moved.');
