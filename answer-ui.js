@@ -111,7 +111,7 @@ const WIDGETS = {
     el('li', {}, ol, 'Click a category letter (N, V, D…), then XP, X′ or X° to put that part above the word. To stack another part on top, drag it from Parts and drop it just above.');
     el('li', {}, ol, 'Drag one piece just under another to join them, until there is one tree. Then press Check.');
     if (q.hidden ? q.move : q.keys.some(hasMovement)) el('p', { className: 'p-say' }, box,
-      'Something moves in this sentence. Press t (under Words & labels, on the left) to mark where it started, and build over the t of a single word (such as will) as you would over the word. Where a whole phrase moved, a bare t is enough. To connect them, click the t, press the arrow button beside it, then click the word or phrase that moved.');
+      'Something moves here. Where it started, put either a t (on the left) or a crossed-out copy (click what moved, press Crossed-out copy, drag it there). A moved word such as will still needs its label above; a moved phrase can be a bare t. For a t, draw an arrow: click the t, press Arrow, click what moved. A copy needs none.');
     return { get: () => null };                 // the page reads the drawing
   },
 

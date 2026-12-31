@@ -132,9 +132,11 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
         <button id="nb-up" class="add" title="Add a node above this one">＋ Above</button>
         <button id="nb-down" class="add" title="Add a node below this one">＋ Below</button>
         <span id="nb-parts" hidden></span>
+        <button id="nb-copy" title="A copy with its words crossed out, to put where this moved from">Crossed-out copy</button>
         <button id="nb-arrow" title="Movement arrow: then click the node it moved to (or drag the green dot on the node)">↷ Arrow</button>
         <button id="nb-del" class="danger" title="Delete this node and everything under it (Delete key)">✕ Delete</button>
         <button id="nb-keep" title="Delete just this node; the nodes under it move up into its place">Delete, keep below</button>
+        <button id="nb-adel" class="danger" title="Delete this arrow (Delete key)" hidden>✕ Delete arrow</button>
       </div>
       <div id="empty">Drag a part onto the page, or just click it.</div>
       <div id="view">
@@ -440,7 +442,7 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
   <p><b>Or paste a tree.</b> Open <b>{ } LaTeX / text</b>, then paste a labelled bracketing (<code>[S [NP …] [VP …]]</code>) or LaTeX (<code>\Tree [.S …]</code>, qtree or forest) in there. The tree is drawn as you type. The box also follows anything you do on the drawing, in the format you pick, ready to copy into a paper.</p>
   <p><b>Build.</b> Drag pieces from <b>Parts</b> onto the page (XP, X′, X⁰, a triangle, words, labels, and a category chip to rename a node). Drop a piece just under another to hang it there, or just above a top node to become its parent; drag a node away to pull it off; drag a piece onto the Parts shelf to put it away. In <b>Nudge</b> mode (top of the page) dragging only slides a node on the page, to fine-tune spacing; hold Shift to slide just that node.</p>
   <p><b>Edit by hand.</b> Click a node to select it. <b>Double-click</b> to retype it. The keyboard does most of it: arrows walk the tree, <b>Tab</b> / <b>F1</b> adds a daughter, <b>Shift+Tab</b> / <b>F2</b> a mother, <b>Enter</b> a sister, <b>Delete</b> removes it. Press <b>?</b> for the full list. Pieces you moved keep their place when you edit the text.</p>
-  <p><b>Triangles</b> collapse a phrase to its words. <b>Movement arrows</b>: select the trace, then drag the small green dot beside it onto the node it moved to. (Or press <i>↷ Arrow</i> on the bar next to the node and click the target.) Drag the round handle on an arrow to change how far it swings.</p>
+  <p><b>Triangles</b> collapse a phrase to its words. <b>Crossed-out copies</b>: select what moved and press <i>Crossed-out copy</i>, then drag the copy to where it started. <b>Movement arrows</b>: to delete one, click it and press <i>Delete arrow</i>. To draw one, select the trace, then drag the small green dot beside it onto the node it moved to. (Or press <i>↷ Arrow</i> on the bar next to the node and click the target.) Drag the round handle on an arrow to change how far it swings.</p>
   <p><b>Type.</b> Fonts, sizes, bold/italic and colour are separate for labels and for words, and any node can override them. Labels take <code>_i</code>, <code>^0</code>, <code>V'</code> → V′, <code>\emph{…}</code>, <code>\sout{…}</code> and Greek like <code>\phi</code>.</p>
   <p><b>View.</b> Drag the background or scroll to pan; Ctrl/⌘ + scroll or pinch to zoom; <b>Fit</b> brings everything back.</p>
   <p><b>Out.</b> <b>Export</b> gives SVG, PNG, or PDF (via print). The text box gives brackets, qtree and forest. Positions you dragged and arrows are in the pictures but can’t be written in qtree or forest, which place everything themselves.</p>
@@ -494,8 +496,8 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
 <!-- the modules import each other without version tags (the server shares them); this adds the tags, to get past old caches -->
 <script type="importmap">
 { "imports": {
-    "./answer-ui.js": "./answer-ui.js?v=15",
-    "./assignment.js": "./assignment.js?v=11",
+    "./answer-ui.js": "./answer-ui.js?v=17",
+    "./assignment.js": "./assignment.js?v=12",
     "./cloud.js": "./cloud.js?v=11",
     "./course.js": "./course.js?v=11",
     "./edit-ui.js": "./edit-ui.js?v=12",
@@ -513,15 +515,15 @@ else if (location.protocol !== 'file:' && /^#(teach|mark|course=|join-course=)/.
     "./rules.js": "./rules.js?v=11",
     "./sem-content.js": "./sem-content.js?v=11",
     "./semantics.js": "./semantics.js?v=11",
-    "./teach.js": "./teach.js?v=15",
+    "./teach.js": "./teach.js?v=16",
     "./templates.js": "./templates.js?v=12",
     "./tone.js": "./tone.js?v=11",
     "./widgets.js": "./widgets.js?v=12"
 } }
 </script>
-<script src="trees.js?v=28"></script>
+<script src="trees.js?v=29"></script>
 <script src="gloss.js?v=13"></script>
-<script type="module" src="teach.js?v=15"></script>
+<script type="module" src="teach.js?v=16"></script>
 <script type="module" src="ipa-tab.js?v=11"></script>
 <script type="module" src="account.js?v=21"></script>
 </body>

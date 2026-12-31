@@ -5,7 +5,7 @@ import { TYPES, SUBJECTS, SKILLS, readQuestion, checkAnswer, titleOf, subjectOf,
 import { readCourse, newCourse, copyCourse, shareable, merge, attempt, entry, isDone, weekDone, courseSkills, pack, unpack,
   handIn, handInText, readResults, gradebook, toCsv, importText, MAX_WEEKS, MAX_QUESTIONS } from './course.js';
 import { TEMPLATES } from './templates.js';
-import { wordsOf, hasMovement, indexArrows, toBracket, completeKey, withoutFullStop, SAMPLE, readAssignment } from './assignment.js';
+import { wordsOf, hasMovement, indexArrows, copiesToTraces, toBracket, completeKey, withoutFullStop, SAMPLE, readAssignment } from './assignment.js';
 import { assess, readDocx, findTrees } from './importer.js';
 import { widget } from './answer-ui.js';
 import { form } from './edit-ui.js';
@@ -359,9 +359,10 @@ function questionPage(root) {
     if (tree) {
       const trees = TS.editor.trees();
       if (trees.length === 1) {
+        const drawn = copiesToTraces(trees[0], TS.editor.arrows());
         const walk = n => { refs.push(n.ref); n.children.forEach(walk); };
-        walk(trees[0]);
-        answer = { tree: toBracket(indexArrows(trees[0], TS.editor.arrows())) };
+        walk(drawn.tree);
+        answer = { tree: toBracket(indexArrows(drawn.tree, drawn.arrows)) };
       } else answer = { pieces: trees.length };
     }
     const before = courseSkills(course, progress).filter(s => s.passed).map(s => s.id);
@@ -444,8 +445,8 @@ function openWords(words, saved, onSave, movement) {
   const allows = trees => {
     const have = [];
     let ok = true;
-    const walk = n => { if (n.word) { if (!(movement && isTrace(n.label))) have.push(movement ? withoutIndex(n.label) : n.label); if (n.children.length) ok = false; } else n.children.forEach(walk); };
-    trees.forEach(walk);
+    const walk = (n, copy) => { copy ||= movement && n.cross; if (n.word) { if (!copy && !(movement && isTrace(n.label))) have.push(movement ? withoutIndex(n.label) : n.label); if (n.children.length) ok = false; } else n.children.forEach(c => walk(c, copy)); };
+    trees.forEach(tree => walk(tree));
     return ok && JSON.stringify(have.sort()) === want;
   };
   document.body.classList.add('tree-q');
@@ -745,7 +746,8 @@ function treePage(root) {
     const trees = TS.editor.trees();
     if (trees.length !== 1) return say(out, `There are ${trees.length} separate pieces. Join them into one tree first.`, 'fail');
     if (trees[0].word) return say(out, 'Build the tree over the words first.', 'fail');
-    const drawn = withoutFullStop(indexArrows(trees[0], TS.editor.arrows()));
+    const read = copiesToTraces(trees[0], TS.editor.arrows());
+    const drawn = withoutFullStop(indexArrows(read.tree, read.arrows));
     const full = completeKey(drawn);
     const use = tree => {
       const key = toBracket(tree);

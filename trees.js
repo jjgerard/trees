@@ -626,7 +626,7 @@ function paintTree(g, Lm, interactive) {
       grow(ag.mid.x - lw / 2, ly - f.size * 0.76, ag.mid.x + lw / 2, ly + f.size * 0.3);
     }
     if (interactive) {
-      mk('path', { d, class: 'arrow-hit', 'data-aid': a.id, 'stroke-width': Math.max(8, o.arrow.width + 6) }, gArrows);
+      mk('path', { d, class: 'arrow-hit', 'data-aid': a.id, 'stroke-width': Math.max(14, o.arrow.width + 6) }, gArrows);
     }
   }
   if (b.minX === Infinity) { b.minX = -20; b.minY = -20; b.maxX = 20; b.maxY = 20; }
@@ -650,6 +650,8 @@ function drawAdd(f) {
   $('nb-down').classList.toggle('on', !!adding && !adding.up);
   parts.hidden = !adding;
   $('nb-arrow').hidden = $('nb-del').hidden = !!adding;
+  // under Teaching, only a sentence where something moves has any use for a copy
+  $('nb-copy').hidden = !!adding || (!!space && !document.body.classList.contains('tree-move'));
   $('nb-keep').hidden = !!adding || !f.n.children.length;
   parts.textContent = '';
   if (!adding) return;
@@ -684,13 +686,18 @@ function placeNodeBar() {
   const bar = $('nodebar');
   const f = sel && sel.kind === 'node' && L ? findNode(sel.id) : null;
   const ln = f && L.map.get(String(sel.id));
+  const arrow = sel && sel.kind === 'arrow' && L ? doc.arrows.find(a => a.id === sel.id) : null;
+  const geom = arrow && arrowGeom(arrow, L);
   if (adding && selNodeId() !== adding.id) adding = null;    // tapping away also closes the row of pieces
-  if (!ln || (gesture && gesture.moved) || armed || editing) { bar.hidden = true; return; }
+  if ((!ln && !geom) || (gesture && gesture.moved) || armed || editing) { bar.hidden = true; return; }
   bar.hidden = false;
-  drawAdd(f);
-  const x = view.x + ln.x * view.k;
-  let y = view.y + ln.top * view.k - bar.offsetHeight - 8;
+  for (const b of bar.children) b.hidden = !!geom;          // an arrow has one thing to do on the bar; drawAdd decides the rest
+  $('nb-adel').hidden = !geom;
+  if (ln) drawAdd(f);
+  const x = view.x + (geom ? geom.mid.x : ln.x) * view.k;
+  let y = geom ? view.y + geom.mid.y * view.k + 14 : view.y + ln.top * view.k - bar.offsetHeight - 8;
   if (y < 44) y = view.y + ln.bot * view.k + 10;          // no room above (the Build / Nudge switch lives there): go below
+  if (geom) y = Math.min(y, stage.clientHeight - bar.offsetHeight - 4);
   const half = bar.offsetWidth / 2 + 4;
   bar.style.left = Math.max(half, Math.min(stage.clientWidth - half, x)) + 'px';
   bar.style.top = y + 'px';
@@ -1637,6 +1644,26 @@ $('nb-down').addEventListener('click', () => toggleAdd(false));
 $('nb-arrow').addEventListener('click', withNode(opArrowStart));
 $('nb-del').addEventListener('click', withNode(id => opDelete(id, true)));
 $('nb-keep').addEventListener('click', withNode(id => opDelete(id, false)));
+$('nb-adel').addEventListener('click', () => $('a-del').click());
+// A crossed-out copy, the other way of showing where something started: its words are struck through, not its labels.
+$('nb-copy').addEventListener('click', withNode(id => {
+  edit(() => {
+    const f = findNode(id), ln = L.map.get(String(id));
+    if (!f || !ln) return;
+    const clone = n => {
+      const c = Object.assign({}, n, { id: doc.nextId++, children: n.children.map(clone) });
+      delete c.dx; delete c.dy; delete c.placed;
+      if (c.word || c.tri) c.cross = true;                    // a triangle's words are its own
+      return c;
+    };
+    const c = clone(f.n);
+    c.dx = bounds.maxX + 50; c.dy = ln.top; c.placed = true;
+    doc.roots.push(c);
+    sel = { kind: 'node', id: c.id };
+  });
+  fit();
+  toast('Drag the copy to where it started');
+}));
 $('b-dup').addEventListener('click', withNode(id => edit(() => {
   const f = findNode(id), ln = L.map.get(String(id));
   if (!f || !ln) return;
@@ -1761,6 +1788,7 @@ const plainTree = n => {                          // the editor's tree as plain 
   const o = { label: n.label, children: kids, ref: String(n.id) };
   if (n.word) o.word = true;
   if (n.tri) o.tri = true;
+  if (n.cross) o.cross = true;
   return o;
 };
 function wordPieces(words, target) {      // the words of a sentence as loose pieces in a row

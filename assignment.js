@@ -10,6 +10,34 @@ export const MAX_ITEMS = 100, MAX_KEYS = 8, MAX_TEXT = 4000;
 export const wordsOf = key => overtWords(annotate(parseBracket(key)).words);
 export const hasMovement = key => annotate(parseBracket(key)).words.some(isTrace);
 
+// Movement can be drawn with a t where something started, or with a crossed-out copy of what moved. The marker reads one
+// notation, so each copy becomes a t (its labels stay: a copied NP is NP over t), and where no arrow was drawn from a copy,
+// one is supplied to the words it is a copy of. Returns { tree, arrows }.
+export function copiesToTraces(tree, arrows = []) {
+  const words = n => (n.word ? [n] : n.children.flatMap(words));
+  const all = n => [n, ...n.children.flatMap(all)];
+  const isCopy = (n, under) => { const w = words(n); return w.length > 0 && w.every(x => under || x.cross); };
+  const copies = [], moved = new Map();                     // moved: ref of anything inside a copy -> ref of its t
+  const read = (n, under) => {
+    under ||= !!n.cross;
+    if (!isCopy(n, under)) return { ...n, children: n.children.map(c => read(c, under)) };
+    const first = words(n)[0], t = { label: 't', word: true, children: [], ref: first.ref };
+    const out = n.word ? t : { ...n, tri: false, cross: false, children: [t] };
+    for (const x of all(n)) if (x !== n) moved.set(x.ref, t.ref);
+    copies.push({ said: words(n).map(x => x.label.toLowerCase()).join(' '), ref: out.ref });
+    return out;
+  };
+  const out = read(tree, false);
+  const links = arrows.map(pair => pair.map(ref => moved.get(ref) ?? ref));
+  const overt = all(out);                                    // top-down: the whole phrase is found before its parts
+  for (const c of copies) {
+    if (links.some(pair => pair.includes(c.ref))) continue;
+    const to = overt.find(n => words(n).map(x => x.label.toLowerCase()).join(' ') === c.said);
+    if (to) links.push([c.ref, to.ref]);
+  }
+  return { tree: out, arrows: links };
+}
+
 // Arrows drawn on the page ([from, to] node refs) written as subscripts, which is how movement is stored and marked.
 export function indexArrows(tree, arrows) {
   const copy = n => ({ ...n, children: n.children.map(copy) });

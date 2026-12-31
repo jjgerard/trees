@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mark } from '../marking.js';
-import { wordsOf, keyProblems, indexArrows, toBracket } from '../assignment.js';
+import { wordsOf, keyProblems, indexArrows, toBracket, copiesToTraces } from '../assignment.js';
 import { checkAnswer, readQuestion, redact } from '../questions.js';
 import { TEMPLATES } from '../templates.js';
 
@@ -66,4 +66,19 @@ test('a hint about a silent stretch says where it is', () => {
   const key = "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [NP t_j]]]]]";
   const r = mark(key.replace('[NP t_j]', '[DP t_j]'), key);
   assert.ok(r.hints.every(h => !h.message.includes('“”')), JSON.stringify(r.hints));
+});
+
+test('a crossed-out copy stands for a trace, with or without an arrow', () => {
+  const w = (label, ref, cross) => ({ label, ref, word: true, children: [], ...(cross ? { cross: true } : {}) });
+  const n = (label, ref, ...children) => ({ label, ref, children });
+  const np = (ref, cross) => n('NP', ref, n("N'", ref + 'b', n('N', ref + 'n', w('What', ref + 'w', cross))));
+  const tree = n('CP', 'cp', np('a'), n("C'", 'cb', n('C', 'c', w('will', 'cw')),
+    n('IP', 'ip', n('NP', 's', n("N'", 'sb', n('N', 'sn', w('Pat', 'sw')))), n("I'", 'ib', n('I', 'i', w('will', 'iw', true)),
+      n('VP', 'vp', n("V'", 'vb', n('V', 'v', w('see', 'vw')), np('b', true)))))));
+  const key = "[CP [NP_j [N' [N What]]] [C' [C will_i] [IP [NP [N' [N Pat]]] [I' [I t_i] [VP [V' [V see] [NP t_j]]]]]]]";
+  for (const arrows of [[], [['b', 'a']], [['bw', 'a'], ['iw', 'c']]]) {
+    const read = copiesToTraces(tree, arrows);
+    const r = mark(toBracket(indexArrows(read.tree, read.arrows)), key);
+    assert.ok(r.complete, JSON.stringify([arrows, r.hints]));
+  }
 });
