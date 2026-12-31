@@ -362,7 +362,7 @@ export async function accounts(path, req, env, json) {
 
   // the owner's dashboard: to anyone else there is no such thing
   if (path === '/admin/stats' && req.method === 'POST') {
-    return listed(env.ADMIN_ACCOUNTS, user) ? json(await stats(env)) : json({ error: 'This account is not on the dashboard list.', id: user.id }, 403);
+    return listed(env.ADMIN_ACCOUNTS, user) ? json(await stats(env, body)) : json({ error: 'This account is not on the dashboard list.', id: user.id }, 403);
   }
 
   if (path === '/me') {

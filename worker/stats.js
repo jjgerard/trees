@@ -1,18 +1,32 @@
 // What the owner's dashboard shows (dashboard.html): photos read, accounts and classes, and visits to the site.
 import { licence, isClass, classSize, poolOf, allowance } from './accounts.js';
 
-const DAYS = 30, DAY = 864e5, TOP = 50;
+const DAY = 864e5, TOP = 50;
+const KEPT = 180, WIDEST = 90;                                   // days Cloudflare keeps, and the most it gives at once
 const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
 const one = (env, sql, ...args) => env.DB.prepare(sql).bind(...args).first();
 const iso = t => new Date(t).toISOString().slice(0, 10);
-const lastDays = () => Array.from({ length: DAYS }, (_, i) => iso(Date.now() - (DAYS - 1 - i) * DAY));
+const daysFrom = (start, n) => Array.from({ length: n }, (_, i) => iso(start + i * DAY));
+// The dates asked for (the last 30 days if none, or nonsense), and as many days just before them to compare with
+function period(body) {
+  const today = Date.parse(iso(Date.now()));
+  const date = v => (/^\d{4}-\d\d-\d\d$/.test(v) ? Date.parse(v) : NaN);
+  let to = date(body.to), from = date(body.from);
+  if (!(to <= today)) to = today;
+  if (!(from <= to)) from = to - 29 * DAY;
+  from = Math.max(from, today - KEPT * DAY, to - (WIDEST - 1) * DAY);
+  to = Math.max(to, from);
+  const n = Math.round((to - from) / DAY) + 1;
+  return { days: daysFrom(from, n), before: daysFrom(from - n * DAY, n) };
+}
 const series = (days, rows) => { const by = new Map(rows.map(r => [r.day, r.n])); return days.map(day => ({ day, n: by.get(day) || 0 })); };
 // a part that is not set up yet (a missing table, say) says so instead of taking the whole page down
 const part = async make => { try { return await make(); } catch (e) { console.log(e.message); return { error: e.message }; } };
 
-async function photos(env, days) {
+async function photos(env, { days, before }) {
   const month = iso(Date.now()).slice(0, 7);
-  const rows = await all(env, 'SELECT day, kind, count AS n FROM reads WHERE day >= ?', days[0]);
+  const rows = await all(env, 'SELECT day, kind, count AS n FROM reads WHERE day >= ? AND day <= ?', days[0], days.at(-1));
+  const { n: earlier } = await one(env, 'SELECT COALESCE(SUM(count), 0) AS n FROM reads WHERE day >= ? AND day < ?', before[0], days[0]);
   const sum = key => rows.reduce((m, r) => m.set(r[key], (m.get(r[key]) || 0) + r.n), new Map());
   // monthly plans count by month and class places by day; the classes' shared pools are listed with the classes
   const users = await all(env, `SELECT u.id, u.email, u.verified, u.credits, SUM(g.count) AS used FROM usage g JOIN users u ON u.id = g.user_id
@@ -22,13 +36,14 @@ async function photos(env, days) {
     const l = await licence(env, u);
     accounts.push({ email: u.email, plan: l.free ? 'free' : l.plan, used: u.used, limit: l.plan && !isClass(l.plan) ? allowance(env, l.plan) : null, credits: u.credits });
   }
-  return { days: series(days, [...sum('day')].map(([day, n]) => ({ day, n }))), kinds: Object.fromEntries(sum('kind')), accounts };
+  return { before: earlier, days: series(days, [...sum('day')].map(([day, n]) => ({ day, n }))), kinds: Object.fromEntries(sum('kind')), accounts };
 }
 
-async function people(env, days) {
+async function people(env, { days, before }) {
   const since = Date.parse(days[0]);
   const { n: total } = await one(env, 'SELECT COUNT(*) AS n FROM users');
-  const joined = await all(env, "SELECT date(created / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM users WHERE created >= ? GROUP BY day", since);
+  const joined = await all(env, "SELECT date(created / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM users WHERE created >= ? AND created < ? GROUP BY day", since, Date.parse(days.at(-1)) + DAY);
+  const { n: earlier } = await one(env, 'SELECT COUNT(*) AS n FROM users WHERE created >= ? AND created < ?', Date.parse(before[0]), since);
 
   const classes = [];
   const owners = await all(env, `SELECT u.id, u.email, u.verified FROM users u
@@ -44,7 +59,7 @@ async function people(env, days) {
 
   const monthly = await all(env, "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'ACTIVE' GROUP BY plan");
   const sold = await all(env, "SELECT COALESCE(plan, 'pack') AS plan, COUNT(*) AS n FROM orders WHERE status = 'PAID' GROUP BY 1");
-  return { total, days: series(days, joined), classes, monthly, sold };
+  return { total, before: earlier, days: series(days, joined), classes, monthly, sold };
 }
 
 async function online(env) {
@@ -55,35 +70,57 @@ async function online(env) {
     FROM courses c LEFT JOIN users u ON u.id = c.owner_id ORDER BY students DESC, c.updated DESC LIMIT ${TOP}`) };
 }
 
-// Cloudflare Web Analytics, the same counts its own dashboard has (see README.md for the three settings)
-async function visits(env, days) {
+// Cloudflare Web Analytics. What the page can filter by, and what Cloudflare calls each:
+const FIELDS = { countries: 'countryName', pages: 'requestPath', referrers: 'refererHost', devices: 'deviceType', browsers: 'userAgentBrowser', systems: 'userAgentOs' };
+const text = v => JSON.stringify(String(v).slice(0, 300));          // a JSON string is a GraphQL string
+
+// Only this site. The same counting code may be on other projects at the same github.io address, and copies
+// being tried out on someone's computer are counted too, so each address is named, with its folder if it has one.
+function ours(env) {
+  const sites = (env.SITE_PATHS || 'lingonline.org/,jjgerard.github.io/trees/').split(',').map(s => s.trim()).filter(Boolean);
+  return '{ OR: [' + sites.map(s => {
+    const slash = s.indexOf('/'), host = slash < 0 ? s : s.slice(0, slash), path = slash < 0 ? '/' : s.slice(slash);
+    return `{ requestHost: ${text(host)}, requestPath_like: ${text(path + '%')} }`;
+  }).join(', ') + '] }';
+}
+
+// -> { hourly, now, before (totals), series, earlier (the period before, point for point), countries, pages, ... }
+async function visits(env, { days, before }, { filters = {}, bots = false }) {
   const { CF_API_TOKEN: key, CF_ACCOUNT_ID: account, CF_SITE_TAG: site } = env;
   if (!key || !account || !site) return { off: true };
-  const pick = 'rumPageloadEventsAdaptiveGroups';
-  // only the site's own addresses: copies being tried out on someone's computer are counted by Cloudflare too
-  const hosts = (env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/^https?:\/\//, '')).filter(Boolean);
-  const filter = 'filter: { siteTag: $site, date_geq: $since, date_leq: $until, requestHost_in: $hosts }';
-  const query = `query ($account: string!, $site: string!, $since: Date!, $until: Date!, $hosts: [string!]) { viewer { accounts(filter: { accountTag: $account }) {
-    days: ${pick}(limit: 100, ${filter}) { count sum { visits } dimensions { date } }
-    where: ${pick}(limit: 1000, ${filter}) { count sum { visits } dimensions { date countryName } }
-    countries: ${pick}(limit: 10, ${filter}, orderBy: [sum_visits_DESC]) { count sum { visits } dimensions { countryName } }
+  const hourly = days.length <= 7, pick = 'rumPageloadEventsAdaptiveGroups';
+  const where = span => {
+    const and = [ours(env), `{ siteTag: ${text(site)} }`, `{ date_geq: ${text(span[0])}, date_leq: ${text(span.at(-1))} }`];
+    if (!bots) and.push('{ userAgentBrowser_neq: "ChromeHeadless" }');
+    for (const [name, field] of Object.entries(FIELDS)) if (typeof filters?.[name] === 'string') and.push(`{ ${field}: ${text(filters[name])} }`);
+    return `filter: { AND: [${and.join(', ')}] }`;
+  };
+  const at = hourly ? 'datetimeHour' : 'date';
+  const ask = (name, span, dimension, limit, order) => `${name}: ${pick}(limit: ${limit}, ${where(span)}${order ? `, orderBy: [${order}]` : ''}) { count sum { visits }${dimension ? ` dimensions { ${dimension} }` : ''} }`;
+  const query = `query { viewer { accounts(filter: { accountTag: ${text(account)} }) {
+    ${ask('series', days, at, 5000)} ${ask('earlier', before, at, 5000)}
+    ${Object.entries(FIELDS).map(([name, field]) => ask(name, days, field, 25, name === 'pages' ? 'count_DESC' : 'sum_visits_DESC')).join(' ')}
   } } }`;
   const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST',
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, variables: { account, site, since: days[0], until: days.at(-1), hosts } }) });
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) });
   const d = await r.json();
   const got = d.data?.viewer?.accounts?.[0];
   if (d.errors?.length || !got) throw new Error(d.errors?.[0]?.message || 'Cloudflare sent no figures (' + r.status + ')');
-  return {
-    days: series(days, got.days.map(g => ({ day: g.dimensions.date, n: g.sum.visits }))),
-    views: got.days.reduce((n, g) => n + g.count, 0),
-    where: got.where.map(g => ({ day: g.dimensions.date, country: g.dimensions.countryName || 'Unknown', visits: g.sum.visits, views: g.count })),
-    countries: got.countries.map(g => ({ country: g.dimensions.countryName || 'Unknown', visits: g.sum.visits, views: g.count })),
+
+  const points = (span, groups) => {
+    const slots = hourly ? span.flatMap(day => Array.from({ length: 24 }, (_, h) => `${day}T${String(h).padStart(2, '0')}:00:00Z`)) : span;
+    const by = new Map(groups.map(g => [g.dimensions[at], g]));
+    return slots.map(t => ({ t, visits: by.get(t)?.sum.visits || 0, views: by.get(t)?.count || 0 }));
   };
+  const series = points(days, got.series), earlier = points(before, got.earlier);
+  const totals = list => list.reduce((n, p) => ({ visits: n.visits + p.visits, views: n.views + p.views }), { visits: 0, views: 0 });
+  const table = name => got[name].map(g => ({ key: g.dimensions[FIELDS[name]], visits: g.sum.visits, views: g.count }));
+  return { hourly, now: totals(series), before: totals(earlier), series, earlier,
+    ...Object.fromEntries(Object.keys(FIELDS).map(name => [name, table(name)])) };
 }
 
-export async function stats(env) {
-  const days = lastDays();
-  const [p, a, o, v] = await Promise.all([part(() => photos(env, days)), part(() => people(env, days)), part(() => online(env)), part(() => visits(env, days))]);
-  return { made: Date.now(), photos: p, people: a, online: o, visits: v };
+export async function stats(env, body = {}) {
+  const span = period(body);
+  const [p, a, o, v] = await Promise.all([part(() => photos(env, span)), part(() => people(env, span)), part(() => online(env)), part(() => visits(env, span, body))]);
+  return { made: Date.now(), from: span.days[0], to: span.days.at(-1), photos: p, people: a, online: o, visits: v };
 }
