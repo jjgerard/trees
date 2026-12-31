@@ -11,7 +11,7 @@ export const SKILLS = {
   'adjuncts': { name: 'Adjuncts', blurb: "An adjunct joins an X' or XP and leaves a node of the same kind above." },
   'specifiers': { name: 'Specifiers', blurb: "A specifier is the sister of X', under XP." },
   'pp-attachment': { name: 'PP attachment', blurb: 'Does the PP go with the noun or with the verb?' },
-  'inflection': { name: 'Inflection', blurb: "I (or T) and the IP (TP) structure." },
+  'inflection': { name: 'Inflection', blurb: "T (or I) and the TP (IP) structure." },
   'clauses': { name: 'Clauses', blurb: 'CP, complementizers and embedded clauses.' },
   'determiners': { name: 'Determiners', blurb: 'Where the determiner goes (DP or NP).' },
   'binary': { name: 'Binary branching', blurb: 'No node has more than two daughters.' },
@@ -327,16 +327,43 @@ function markAgainst(student, key) {
   return { marks, tested, missed };
 }
 
+// A phrase that has moved may be written with its label over the trace ([NP t]) or as a bare t: both are in use. Where
+// the key labels it and the student did not, the key's labels are stood in for marking, and left out of what is reported.
+// (A head that moved is different: the T or C it left is part of the tree.)
+function fillBareTraces(s, k) {
+  const words = tree => { const out = []; const walk = n => (n.word ? out.push(n) : n.children.forEach(walk)); walk(tree.root); return out; };
+  const kc = chains(k.nodes), sc = chains(s.nodes);
+  words(s).forEach((t, at) => {
+    const span = t.span[0] + '-' + t.span[1], over = kc.get(span);
+    if (!isTrace(k.words[at]) || sc.has(span) || !over?.every(n => n.level === 2) || !t.parent) return;
+    let below = t;
+    for (const n of [...over].reverse()) {
+      const stand = { ...n, id: -s.nodes.length, ref: undefined, span: t.span, children: [below], virtual: true, insideTri: t.insideTri };
+      below.parent = stand;
+      below = stand;
+      s.nodes.push(stand);
+    }
+    const mum = s.nodes.find(n => n.children.includes(t) && !n.virtual);
+    mum.children[mum.children.indexOf(t)] = below;
+    below.parent = mum;
+  });
+  return s;
+}
+
 const norm = w => (isTrace(w) ? 't' : withoutIndex(w).toLowerCase());
 const asTree = t => (typeof t === 'string' ? parseBracket(t) : t);
+// a tree as it was before annotating, which links children to their parents
+const plain = ({ parent, children, ...n }) => ({ ...n, children: (children || []).map(plain) });
 
 // A hint names the smallest stretch of the sentence where something is off, and the skill, never the answer.
 function hintsFor(missed, words) {
   return [...missed].map(([skill, spans]) => {
     const span = spans.reduce((a, b) => (b[1] - b[0] < a[1] - a[0] ? b : a));
     const text = overtWords(words.slice(span[0], span[1])).join(' ');
+    const before = overtWords(words.slice(0, span[0])).pop();                 // a silent stretch is named by what it follows
+    const where = text ? `“${text}”` : before ? `the t after “${before}”` : 'the t at the start';
     return { skill, span, message: skill === 'movement' ? 'Movement: check where each t is, and what it is connected to.'
-      : `${SKILLS[skill].name}: something is missing or misplaced around “${text}”.` };
+      : `${SKILLS[skill].name}: something is missing or misplaced around ${where}.` };
   });
 }
 
@@ -368,11 +395,12 @@ export function mark(student, keys) {
 
   let best = null;
   for (const { k, i } of candidates) {
-    const r = markAgainst(s, k);
+    const filled = fillBareTraces(annotate(asTree(typeof student === 'string' ? student : structuredClone(plain(student)))), k);
+    const r = markAgainst(filled, k);
     const want = movesOf(k);
     if (k.words.some(isTrace)) {
       r.tested.add('movement');
-      const got = movesOf(s);
+      const got = movesOf(filled);
       if (got.size !== want.size || [...want].some(m => !got.has(m))) r.missed.set('movement', [[0, s.words.length]]);
     }
     const cost = r.marks.size + [...r.missed.values()].reduce((sum, a) => sum + a.length, 0);

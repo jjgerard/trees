@@ -108,18 +108,18 @@ export const ACQUISITION = named('in-acq', [
 
 const NP = n => `[NP [N' [N ${n}]]]`, DP = (d, n) => `[DP [D' [D ${d}] ${NP(n)}]]`;
 export const PHRASE_SENTENCES = [
-  [`[IP ${DP('the', 'dog')} [I' [I can] [VP [V' [V bark]]]]]`],
-  [`[IP ${NP('Kim')} [I' [I will] [VP [V' [V read] ${NP('books')}]]]]`],
-  [`[IP ${DP('the', 'cat')} [I' [I can] [VP [V' [V' [V sleep]] [PP [P' [P on] ${DP('the', 'bed')}]]]]]]`],
-  [`[IP ${NP('Kim')} [I' [I will] [VP [V' [V like] ${DP('the', 'dog')}]]]]`],
+  [`[TP ${DP('the', 'dog')} [T' [T can] [VP [V' [V bark]]]]]`],
+  [`[TP ${NP('Kim')} [T' [T will] [VP [V' [V read] ${NP('books')}]]]]`],
+  [`[TP ${DP('the', 'cat')} [T' [T can] [VP [V' [V' [V sleep]] [PP [P' [P on] ${DP('the', 'bed')}]]]]]]`],
+  [`[TP ${NP('Kim')} [T' [T will] [VP [V' [V like] ${DP('the', 'dog')}]]]]`],
   // two meanings, so two right trees: the seeing is in the park, or the cat is
-  [`[IP ${NP('Pat')} [I' [I can] [VP [V' [V' [V see] ${DP('the', 'cat')}] [PP [P' [P in] ${DP('the', 'park')}]]]]]]`,
-    `[IP ${NP('Pat')} [I' [I can] [VP [V' [V see] [DP [D' [D the] [NP [N' [N' [N cat]] [PP [P' [P in] ${DP('the', 'park')}]]]]]]]]]]`],
+  [`[TP ${NP('Pat')} [T' [T can] [VP [V' [V' [V see] ${DP('the', 'cat')}] [PP [P' [P in] ${DP('the', 'park')}]]]]]]`,
+    `[TP ${NP('Pat')} [T' [T can] [VP [V' [V see] [DP [D' [D the] [NP [N' [N' [N cat]] [PP [P' [P in] ${DP('the', 'park')}]]]]]]]]]]`],
 ];
 export const CLAUSE_SENTENCES = [
-  [`[IP ${NP('Pat')} [I' [I can] [VP [V' [V say] [CP [C' [C that] [IP ${NP('Kim')} [I' [I will] [VP [V' [V sleep]]]]]]]]]]]`],
-  [`[IP ${DP('the', 'dog')} [I' [I will] [VP [V' [V think] [CP [C' [C that] [IP ${NP('Pat')} [I' [I can] [VP [V' [V swim]]]]]]]]]]]`],
-  [`[CP [C' [C Can_i] [IP ${NP('Kim')} [I' [I t_i] [VP [V' [V swim]]]]]]]`],
-  [`[CP [C' [C Will_i] [IP ${NP('Kim')} [I' [I t_i] [VP [V' [V see] ${DP('the', 'cat')}]]]]]]`],
-  [`[CP [NP_j [N' [N What]]] [C' [C can_i] [IP ${NP('Kim')} [I' [I t_i] [VP [V' [V read] [NP t_j]]]]]]]`],
+  [`[TP ${NP('Pat')} [T' [T can] [VP [V' [V say] [CP [C' [C that] [TP ${NP('Kim')} [T' [T will] [VP [V' [V sleep]]]]]]]]]]]`],
+  [`[TP ${DP('the', 'dog')} [T' [T will] [VP [V' [V think] [CP [C' [C that] [TP ${NP('Pat')} [T' [T can] [VP [V' [V swim]]]]]]]]]]]`],
+  [`[CP [C' [C Can_i] [TP ${NP('Kim')} [T' [T t_i] [VP [V' [V swim]]]]]]]`],
+  [`[CP [C' [C Will_i] [TP ${NP('Kim')} [T' [T t_i] [VP [V' [V see] ${DP('the', 'cat')}]]]]]]`],
+  [`[CP [NP_j [N' [N What]]] [C' [C can_i] [TP ${NP('Kim')} [T' [T t_i] [VP [V' [V read] [NP t_j]]]]]]]`],
 ];

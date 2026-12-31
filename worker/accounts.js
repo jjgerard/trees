@@ -350,7 +350,7 @@ export async function accounts(path, req, env, json) {
   if (!user) return json({ error: 'Please sign in.', code: 'signin' }, 401);
 
   // a session from a learning system is for the work it was opened for, nothing else on the site
-  if (user.provider === 'lti' && !['/courses/list', '/courses/attempt', '/signout', '/delete'].includes(path)) return json({ error: 'Not available from inside a course.' }, 403);
+  if (user.provider === 'lti' && !['/courses/list', '/courses/attempt', '/courses/gradebook', '/courses/student', '/signout', '/delete'].includes(path)) return json({ error: 'Not available from inside a course.' }, 403);
 
   if (path.startsWith('/courses/')) {
     if (!coursesOn(env) || req.method !== 'POST') return json({ error: 'Not found' }, 404);
