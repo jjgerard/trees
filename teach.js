@@ -952,16 +952,23 @@ function studentQuestion(parent, { question: q, done, tries, unrecorded, lastAns
   const wrong = tries.filter(t => !t.pass).length;
   const d = el('details', { className: 'p-card' }, parent);
   el('summary', {}, d, `${done ? '✓' : tries.length || unrecorded ? '✗' : '–'} ${titleOf(q)}: ${tries.length || unrecorded ? `${plural(tries.length + unrecorded, 'try', 'tries')}${wrong ? `, ${wrong} wrong` : ''}` : 'not tried'}`);
+  // what the student saw: the answer as it stood, coloured as the marking coloured it
   const answered = (box, answer) => {
+    let r = null;
+    try { r = checkAnswer(q, answer); } catch (e) { /* shown without colours */ }
     if (q.type === 'tree') {
-      const svg = answer?.tree && TS.editor.picture(answer.tree);
+      const svg = answer?.tree && TS.editor.picture(answer.tree, new Map((r?.detail?.nodes || []).map(n => [n.id, n.status])));
       if (svg) { svg.setAttribute('class', 'p-picture'); box.appendChild(svg); }
       else el('p', {}, box, answer?.tree || 'No tree');
     } else {
-      // the question as the student saw it, filled in as they had it, and not to be changed
+      // the question filled in as they had it, and not to be changed
       const shown = el('div', { inert: true }, box);
       // (an id of its own for each copy: copies sharing one would share their buttons, and lose the ticks)
-      widget(shown, { ...redact(q), id: q.id + '-' + d.querySelectorAll('[inert]').length }, answer);
+      const w = widget(shown, { ...redact(q), id: q.id + '-' + d.querySelectorAll('[inert]').length }, answer);
+      if (r && !r.unready) w.show(shown, r);
+      if (q.type === 'choice') for (const label of shown.querySelectorAll('.p-choices label')) {
+        if (label.querySelector('input').checked) label.classList.add(q.correct.includes(q.options.indexOf(label.textContent)) ? 'right' : 'wrong');
+      }
     }
   };
   // fetched only when opened: a class has many answers, and a drawing is made for each
@@ -974,7 +981,9 @@ function studentQuestion(parent, { question: q, done, tries, unrecorded, lastAns
       el('h3', { className: t.pass ? 'good' : 'bad' }, d, `${t.pass ? '✓ Right' : '✗ Wrong'}: try ${unrecorded + i + 1}, ${new Date(t.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`);
       if (t.old) el('p', { className: 'muted' }, d, 'You have changed this question since.');
       else answered(d, t.answer);
-      if (!t.pass) { const ul = el('ul', { className: 'p-notes' }, d); for (const n of t.notes) el('li', {}, ul, n); }
+      const [message, ...notes] = t.notes;
+      say(d, (t.pass ? '✓ ' : '') + message, t.pass ? 'pass' : 'fail');
+      if (notes.length) { const ul = el('ul', { className: 'p-notes' }, d); for (const n of notes) el('li', {}, ul, n); }
     });
     if (!tries.length && !unrecorded) el('p', { className: 'muted' }, d, 'Nothing checked yet.');
   });

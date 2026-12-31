@@ -553,3 +553,5 @@ body.lti:not(.tree-q) #bar, body.lti #bar .brand, body.lti #seg-tab, body.lti #b
 .p-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .p-picture { display: block; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
 h3.good { color: #2e7d32; } h3.bad { color: var(--bad); }
+.p-choices label.right { border-color: #2e7d32; background: rgba(46,125,50,.16); }
+.p-choices label.wrong { border-color: var(--bad); background: rgba(179,38,30,.22); }

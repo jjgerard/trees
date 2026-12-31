@@ -591,7 +591,7 @@ function paintTree(g, Lm, interactive) {
     }
   }
   for (const ln of all) {
-    const mark = interactive && marks && marks.get(ln.id);
+    const mark = (interactive || doc.showMarks) && marks && marks.get(ln.id);
     if (mark) {
       mk('rect', {
         class: 'mark ' + mark, x: ln.x - ln.w / 2 - 4, y: ln.top - 3, width: ln.w + 8, height: ln.bot - ln.top + 6, rx: 3,
@@ -1808,12 +1808,17 @@ const editorHooks = {
   parse(src) {
     try { return { trees: parseTree(src).map(plainTree) }; } catch (e) { if (!(e instanceof ParseError)) throw e; return { error: e.message }; }
   },
-  // A picture of a bracketing, for reading only (a teacher looking at a student's answer): an svg, or null.
-  picture(src) {
+  // A picture of a bracketing, for reading only (a teacher looking at a student's answer): an svg, or null. `statuses`
+  // colours it as the student saw it: a Map from a node's number (top down, left to right, as the marker counts) to
+  // 'ok' | 'wrong'.
+  picture(src, statuses) {
     let roots;
     try { roots = parseTree(src); } catch (e) { if (!(e instanceof ParseError)) throw e; return null; }
     const kept = { doc, marks };
-    doc = { nextId: 1000000, roots, arrows: [], opts: DEFAULT_OPTS() }; marks = null;
+    doc = { nextId: 1000000, roots, arrows: [], opts: DEFAULT_OPTS(), showMarks: true }; marks = new Map();
+    let at = 0;
+    const walk = n => { const s = statuses?.get(at++); if (s) marks.set(String(n.id), s); n.children.forEach(walk); };
+    roots.forEach(walk);
     try { return buildExport().svg; } finally { ({ doc, marks } = kept); }
   },
   // Show another page: `saved` if there is one, else the words as loose pieces ready to be built on.
