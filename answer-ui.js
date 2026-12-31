@@ -5,7 +5,7 @@ import { analyse, parseData } from './phonemics.js';
 import { ONSETS, STRESS_DEFAULT } from './prosody.js';
 import { syllablesOf, parseMelody, associate, write } from './tone.js';
 import { DRILL_INVENTORY } from './phon-problems.js';
-import { sentenceOf, choicesOf, MORPHEME_KINDS } from './questions.js';
+import { sentenceOf, choicesOf, wordsForLogic, ENTAILMENTS, composedSentence, MORPHEME_KINDS } from './questions.js';
 import { hasMovement } from './assignment.js';
 import { parse as parseFormula, show, showType, compose } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
@@ -277,11 +277,68 @@ const WIDGETS = {
     return { get: () => i.value, focus: i };
   },
 
+  'sem-denotation'(box, q, draft = {}) {
+    const model = q.model || MODEL;
+    el('p', { className: 'prompt' }, box, 'Which individuals is this true of?');
+    el('div', { className: 'p-formula' }, box, show(parseFormula(q.formula)));
+    modelText(model, box);
+    const chosen = new Set(draft.members || []);
+    let none = !!draft.none;
+    const row = el('div', { className: 'p-row p-sounds' }, box);
+    const buttons = [...model.individuals, null].map(d => {
+      const b = el('button', { type: 'button' }, row, d ?? 'nobody');
+      b.onclick = () => {
+        if (d === null) { none = !none; chosen.clear(); }
+        else { none = false; if (chosen.has(d)) chosen.delete(d); else chosen.add(d); }
+        paint();
+      };
+      return [b, d];
+    });
+    const paint = () => { for (const [b, d] of buttons) { const on = d === null ? none : chosen.has(d); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+    paint();
+    return { get: () => ({ members: [...chosen], none }) };
+  },
+
+  'sem-reduce'(box, q, draft) {
+    el('p', { className: 'prompt' }, box, 'Simplify this as far as it will go.');
+    el('div', { className: 'p-formula' }, box, show(parseFormula(q.expression)));
+    el('p', { className: 'muted' }, box, 'Put each argument in place of the variable that takes it. You can also type “lambda”, “forall”, “exists”, “not”, “and”, “->”.');
+    const i = textInput(box, draft, 'the simplified formula');
+    symbolRow(box);
+    return { get: () => i.value, focus: i };
+  },
+
+  'sem-translate'(box, q, draft) {
+    el('p', { className: 'prompt' }, box, `Write this as a formula: ${q.sentence}`);
+    if (q.note) el('p', { className: 'p-say' }, box, q.note);
+    el('p', {}, box, `Use: ${(q.words || wordsForLogic(q.keys)).join(', ')}.`);
+    el('p', { className: 'muted' }, box, 'like(x, y) means x likes y. You can also type “forall”, “exists”, “not”, “and”, “or”, “->”.');
+    const i = textInput(box, draft, 'your formula');
+    symbolRow(box);
+    return { get: () => i.value, focus: i };
+  },
+
+  'sem-entail'(box, q, draft) {
+    el('p', { className: 'prompt' }, box, 'A sentence entails another if the second is true in every situation where the first is.');
+    el('p', {}, box, `A: ${q.a[0]}`);
+    el('p', {}, box, `B: ${q.b[0]}`);
+    let chosen = draft || '';
+    const set = el('fieldset', { className: 'p-choices' }, box);
+    set.setAttribute('aria-label', 'What follows from what?');
+    for (const [value, label] of Object.entries(ENTAILMENTS)) {
+      const l = el('label', { className: 'p-check' }, set);
+      const i = el('input', { type: 'radio', name: 'entail-' + q.id, checked: chosen === value }, l);
+      el('span', {}, l, label);
+      i.onchange = () => { chosen = value; };
+    }
+    return { get: () => chosen };
+  },
+
   'sem-compose'(box, q, draft = {}) {
     const lexicon = q.lexicon || LEXICON;
     const tree = parseBracket(q.tree);
     const r = compose(tree, lexicon);
-    el('p', { className: 'prompt' }, box, `Compose the sentence “${sentenceOf(q.tree).replace(/(^| )t_?\d|(^| )\d(?= |$)/g, '')}”.`);
+    el('p', { className: 'prompt' }, box, `Compose the sentence “${composedSentence(q)}”.`);
     el('pre', { className: 'p-tree' }, box, outline(tree));
     const used = Object.entries(lexicon).filter(([word, m]) => sentenceOf(q.tree).split(' ').some(w => w.toLowerCase() === word.toLowerCase()) && m);
     el('h3', {}, box, 'What the words mean');

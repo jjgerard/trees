@@ -8,7 +8,8 @@ import { parseData, analyse, checkAllophony } from './phonemics.js';
 import { ONSETS, checkSyllables, checkStress, syllabify, STRESS_RULES } from './prosody.js';
 import { checkTone, checkLines, syllablesOf, parseMelody, TONE_CHOICES } from './tone.js';
 import { PHON_SKILLS, DRILL_INVENTORY } from './phon-problems.js';
-import { parse as parseFormula, parseType, sameType, equivalent, typecheck, showType, truth, compose } from './semantics.js';
+import { parse as parseFormula, parseType, sameType, equivalent, typecheck, showType, truth, compose,
+  entails, reduce, reducible, show, vocabulary, evaluate, modelValues } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
 
 export const SUBJECTS = { general: 'Any topic', syntax: 'Syntax', phonetics: 'Phonetics', phonology: 'Phonology', semantics: 'Semantics' };
@@ -23,6 +24,13 @@ export const SKILLS = {
   'sem-truth': { name: 'Truth in a model', blurb: 'Is a sentence true in the situation described?' },
   'sem-lambda': { name: 'Lambda expressions', blurb: 'Write the meaning of a word or phrase.' },
   'sem-compose': { name: 'Composition', blurb: 'Work out the type at each node and what the sentence means.' },
+  'sem-denotation': { name: 'Extensions', blurb: 'Which individuals is a property true of?' },
+  'sem-reduce': { name: 'Lambda reduction', blurb: 'Apply a function to its argument and simplify.' },
+  'sem-translate': { name: 'Translation into logic', blurb: 'Write an English sentence as a formula.' },
+  'sem-scope': { name: 'Scope ambiguity', blurb: 'Tell apart the readings of an ambiguous sentence.' },
+  'sem-entail': { name: 'Entailment', blurb: 'Does one sentence follow from another?' },
+  'sem-pm': { name: 'Predicate modification', blurb: 'Compose an adjective or relative clause with a noun.' },
+  'sem-pa': { name: 'Predicate abstraction', blurb: 'Compose a clause with a gap: relative clauses and raised quantifiers.' },
   'language': { name: 'Language and linguistics', blurb: 'What language is and how linguists study it.' },
   'phoneme-ideas': { name: 'Sounds in a system', blurb: 'Phonemes, allophones and minimal pairs.' },
   'morphology': { name: 'Morphology', blurb: 'The parts words are made of, and how words are formed.' },
@@ -57,6 +65,30 @@ const scramble = (list, seed) => {
   return [...list].sort((a, b) => key(a) - key(b));
 };
 export const choicesOf = q => scramble(q.options, q.id);
+
+export const ENTAILMENTS = { forward: 'A entails B, but B does not entail A', backward: 'B entails A, but A does not entail B', both: 'Each entails the other', neither: 'Neither entails the other' };
+export const entailment = q => {
+  const ab = entails(q.a[1], q.b[1]), ba = entails(q.b[1], q.a[1]);
+  return ab && ba ? 'both' : ab ? 'forward' : ba ? 'backward' : 'neither';
+};
+// the individuals a property is true of in a situation
+export const extensionOf = (formula, model) => {
+  const f = evaluate(parseFormula(formula), modelValues(model), model.individuals);
+  return model.individuals.filter(d => f(d) === true);
+};
+// what a student may use when translating: the predicates and names in the answer, as they are written
+export const wordsForLogic = keys => {
+  const all = new Map();
+  for (const k of keys) vocabulary(parseFormula(k), all);
+  return [...all].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).map(([name, n]) => (n ? `${name}(${['x', 'y', 'z'].slice(0, n).join(', ')})` : name));
+};
+const ruleSkills = tree => {
+  const rules = compose(parseBracket(tree.tree), tree.lexicon || LEXICON).rows.map(r => r.rule);
+  return ['sem-compose', ...(rules.includes('predicate modification') ? ['sem-pm'] : []), ...(rules.includes('predicate abstraction') ? ['sem-pa'] : [])];
+};
+// the English of a composed tree; a raised quantifier is not where it is said, so those questions bring their own
+export const composedSentence = q => q.sentence || sentenceOf(q.tree).replace(/(^| )t_?\d|(^| )\d(?= |$)/g, '');
+const modelOf = q => (q.model && Array.isArray(q.model.individuals) ? q.model : MODEL);
 
 export const sentenceOf = key => plainText(wordsOf(key).join(' '));
 
@@ -374,13 +406,14 @@ export const TYPES = {
 
   'sem-compose': {
     subject: 'semantics', name: 'Compose a tree', about: 'Students give the type at each node, and the meaning of the sentence.',
-    title: q => sentenceOf(q.tree).replace(/(^| )t_?\d|(^| )\d(?= |$)/g, ''),
+    title: q => composedSentence(q),
     validate(q) {
       const tree = text(q.tree, MAX_TEXT, 'Type the tree in brackets first, such as [S [NP [N Ann]] [VP [V smokes]]].');
       const lexicon = q.lexicon && typeof q.lexicon === 'object' ? q.lexicon : undefined;
       const r = compose(parseBracket(tree), lexicon || LEXICON);
       if (r.root.type !== 't') bad('The whole tree should come out as a sentence (type t).');
-      return { tree, ...(lexicon ? { lexicon } : {}) };
+      const sentence = String(q.sentence || '').trim().slice(0, 200);
+      return { tree, ...(sentence ? { sentence } : {}), ...(lexicon ? { lexicon } : {}) };
     },
     // answer: { types: { node: text }, meaning: formula }
     check(q, a = {}) {
@@ -393,7 +426,84 @@ export const TYPES = {
       let same;
       try { same = equivalent(a.meaning, r.root.x); } catch (e) { return unready(e.message); }
       const pass = !wrong.length && same.same;
-      return result(pass, 'sem-compose', pass ? 'Right.' : [wrong.length ? `Check the type at: ${wrong.map(w => `${w.label} (“${w.words}”)`).join(', ')}.` : 'The types are right.', same.same ? 'The meaning is right.' : 'The meaning of the sentence is not right yet.'].join(' '), { wrong: wrong.map(w => w.node), meaning: same.same });
+      return { pass, skills: Object.fromEntries(ruleSkills(q).map(id => [id, pass])), message: pass ? 'Right.' : [wrong.length ? `Check the type at: ${wrong.map(w => `${w.label} (“${w.words}”)`).join(', ')}.` : 'The types are right.', same.same ? 'The meaning is right.' : 'The meaning of the sentence is not right yet.'].join(' '), detail: { wrong: wrong.map(w => w.node), meaning: same.same } };
+    },
+  },
+
+  'sem-denotation': {
+    subject: 'semantics', name: 'Who is it true of?', about: 'Students pick out the individuals a property is true of.',
+    title: q => `Who is it true of: ${q.formula}`,
+    validate(q) {
+      const formula = text(q.formula, 300);
+      if (showType(typecheck(parseFormula(formula))) !== '⟨e,t⟩') bad('The formula should be a property, such as λx. cat(x) ∧ happy(x).');
+      const model = modelOf(q);
+      extensionOf(formula, model);
+      return { formula, ...(model === MODEL ? {} : { model }) };
+    },
+    // answer: { members: [individual], none: boolean }
+    check(q, a) {
+      const members = Array.isArray(a?.members) ? a.members : [];
+      if (!members.length && !a?.none) return unready('Choose the individuals, or “nobody”.');
+      const want = extensionOf(q.formula, modelOf(q));
+      const ok = members.length === want.length && want.every(d => members.includes(d));
+      return result(ok, 'sem-denotation', ok ? 'Right.' : 'Not yet. Try each individual in the formula in turn.');
+    },
+  },
+
+  'sem-reduce': {
+    subject: 'semantics', name: 'Simplify (λ-reduction)', about: 'Students apply functions to their arguments until nothing is left to apply.',
+    title: q => `Simplify: ${q.expression}`,
+    validate(q) {
+      const expression = text(q.expression, 300);
+      const x = parseFormula(expression);
+      typecheck(x);
+      if (!reducible(x)) bad('There is nothing to simplify: apply a λ-expression to something, such as [λx. cat(x)](ann).');
+      return { expression };
+    },
+    check(q, a) {
+      if (!String(a || '').trim()) return unready('Write the simplified formula first.');
+      let got;
+      try { got = parseFormula(a); } catch (e) { return unready(e.message); }
+      if (reducible(got)) return unready('There is still a function applied to something. Carry on until there is not.');
+      const r = equivalent(got, show(reduce(parseFormula(q.expression))));
+      return result(r.same, 'sem-reduce', r.same ? 'Right.' : r.why);
+    },
+  },
+
+  'sem-translate': {
+    subject: 'semantics', name: 'Translate into logic', about: 'Students write an English sentence as a formula. Any equivalent one is accepted.',
+    title: q => (q.note ? `${q.sentence} (${q.note})` : q.sentence),
+    validate(q) {
+      const keys = list(q.keys, 1, 4, ['answer', 'answers']).map(k => text(k, 300));
+      for (const k of keys) if (typecheck(parseFormula(k)) !== 't') bad('Each answer should be a whole sentence (true or false).');
+      return { sentence: text(q.sentence, 200, 'Type the English sentence first.'), keys, note: String(q.note || '').slice(0, 300), ...(q.scope ? { scope: true } : {}) };
+    },
+    check(q, a) {
+      if (!String(a || '').trim()) return unready('Write your formula first. The buttons below add the symbols.');
+      let got;
+      try { got = parseFormula(a); } catch (e) { return unready(e.message); }
+      const allowed = q.words || wordsForLogic(q.keys), names = new Set(allowed.map(w => w.split('(')[0]));
+      const strange = [...vocabulary(got).keys()].find(n => !names.has(n));
+      if (strange) return unready(`“${strange}” is not one of the words for this question. Use: ${allowed.join(', ')}.`);
+      let pass = false, why = '';
+      try { for (const k of q.keys) { const r = equivalent(got, k); pass ||= r.same; why ||= r.why; } } catch (e) { return unready(e.message); }
+      return result(pass, q.scope ? 'sem-scope' : 'sem-translate', pass ? 'Right.' : why);
+    },
+  },
+
+  'sem-entail': {
+    subject: 'semantics', name: 'What follows from what?', about: 'Students say whether either of two sentences entails the other.',
+    title: q => `A: ${q.a[0]} B: ${q.b[0]}`,
+    validate(q) {
+      const pair = s => [text(s?.[0], 200), text(s?.[1], 300)];
+      const a = pair(q.a), b = pair(q.b);
+      entails(a[1], b[1]);
+      return { a, b };
+    },
+    check(q, a) {
+      if (!Object.hasOwn(ENTAILMENTS, a)) return unready('Choose one of the four.');
+      const ok = a === entailment(q);
+      return result(ok, 'sem-entail', ok ? 'Right.' : 'Not that. For each direction, look for a situation where the first sentence is true and the second is false.');
     },
   },
 };
@@ -423,6 +533,8 @@ export function redact(q) {
   if (q.type === 'sem-type') return { ...base, expression: q.expression };
   if (q.type === 'sem-truth') return { ...base, title: q.title, sentences: q.sentences.map(([english]) => [english]), ...(q.model ? { model: q.model } : {}) };
   if (q.type === 'sem-lambda') return { ...base, ask: q.ask, hint: q.hint };
+  if (q.type === 'sem-translate') return { ...base, sentence: q.sentence, note: q.note, words: wordsForLogic(q.keys) };
+  if (q.type === 'sem-entail') return { ...base, a: [q.a[0]], b: [q.b[0]] };
   // the other kinds are computed from what students are shown: there is no separate answer to hold back
   return { ...q, ...base };
 }
@@ -433,7 +545,9 @@ export function skillsOf(q) {
   if (q.type === 'tree') return [...new Set(q.keys.flatMap(k => Object.entries(mark(k, k).skills).filter(([, s]) => s.tested).map(([id]) => id)))];
   if (q.type === 'choice') return [q.topic];
   if (q.type === 'morphemes') return ['morphology'];
-  return [{ symbol: 'symbols', class: 'natural-classes', transcribe: 'transcription', distribution: 'distribution', derivation: q.ordering ? 'ordering' : 'rules', paradigm: 'paradigms', syllable: 'syllables', stress: 'stress', lines: 'association', tone: 'tone', 'sem-type': 'sem-types', 'sem-truth': 'sem-truth', 'sem-lambda': 'sem-lambda', 'sem-compose': 'sem-compose' }[q.type]];
+  if (q.type === 'sem-compose') return ruleSkills(q);
+  if (q.type === 'sem-translate') return [q.scope ? 'sem-scope' : 'sem-translate'];
+  return [{ symbol: 'symbols', class: 'natural-classes', transcribe: 'transcription', distribution: 'distribution', derivation: q.ordering ? 'ordering' : 'rules', paradigm: 'paradigms', syllable: 'syllables', stress: 'stress', lines: 'association', tone: 'tone', 'sem-type': 'sem-types', 'sem-truth': 'sem-truth', 'sem-lambda': 'sem-lambda', 'sem-denotation': 'sem-denotation', 'sem-reduce': 'sem-reduce', 'sem-entail': 'sem-entail' }[q.type]];
 }
 
 export { keyProblems };

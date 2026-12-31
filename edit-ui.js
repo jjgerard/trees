@@ -6,10 +6,10 @@ import { parseData, inventory, analyse } from './phonemics.js';
 import { ONSETS, STRESS_RULES, checkStress } from './prosody.js';
 import { TONE_CHOICES, checkTone } from './tone.js';
 import { DRILL_INVENTORY } from './phon-problems.js';
-import { truth, compose, showType } from './semantics.js';
+import { truth, compose, showType, parse as parseFormula, show, reduce } from './semantics.js';
 import { MODEL, LEXICON } from './sem-content.js';
 import { parseBracket } from './marking.js';
-import { TOPICS, SKILLS, MORPHEME_KINDS } from './questions.js';
+import { TOPICS, SKILLS, MORPHEME_KINDS, ENTAILMENTS, entailment, extensionOf, wordsForLogic } from './questions.js';
 import { el, keyboard, select, toneControls } from './widgets.js';
 import { modelText } from './answer-ui.js';
 
@@ -216,11 +216,45 @@ const FORMS = {
     return () => ({ ask: ask.value.trim(), key: key.value.trim(), hint: hintBox.value });
   },
 
+  'sem-denotation'(box, q) {
+    modelText(q?.model || MODEL, box);
+    const formula = field(box, 'A property, such as \\x. cat(x) and happy(x)', q?.formula);
+    preview(box, [formula], () => (formula.value.trim() ? `True of: ${extensionOf(formula.value, q?.model || MODEL).join(', ') || 'nobody'}` : ''));
+    return () => ({ formula: formula.value.trim(), ...(q?.model ? { model: q.model } : {}) });
+  },
+
+  'sem-reduce'(box, q) {
+    const expression = field(box, 'A function applied to something, such as [\\x. cat(x)](ann)', q?.expression);
+    preview(box, [expression], () => (expression.value.trim() ? `Simplified: ${show(reduce(parseFormula(expression.value)))}` : ''));
+    return () => ({ expression: expression.value.trim() });
+  },
+
+  'sem-translate'(box, q) {
+    const sentence = field(box, 'The English sentence', q?.sentence);
+    const note = field(box, 'Which reading you want, if it has more than one (optional)', q?.note);
+    const keys = field(box, 'Your answer, such as exists x (cat(x) and sleep(x)). If other formulas are also right, one to a line.', q?.keys.join('\n'), 3);
+    preview(box, [keys], () => (lines(keys.value).length ? `Students are told to use: ${wordsForLogic(lines(keys.value)).join(', ')}` : ''));
+    const l = el('label', { className: 'p-check' }, box);
+    const scope = el('input', { type: 'checkbox', checked: !!q?.scope }, l);
+    l.append(' Count this towards “Scope ambiguity”');
+    return () => ({ sentence: sentence.value.trim(), note: note.value.trim(), keys: lines(keys.value), scope: scope.checked });
+  },
+
+  'sem-entail'(box, q) {
+    el('p', { className: 'muted' }, box, 'Each sentence is the English, then =, then its formula, such as Some cat sleeps. = exists x (cat(x) and sleep(x))');
+    const a = field(box, 'Sentence A', q?.a.join(' = '));
+    const b = field(box, 'Sentence B', q?.b.join(' = '));
+    const pair = i => { const at = i.value.indexOf('='); return at < 0 ? [i.value.trim(), ''] : [i.value.slice(0, at).trim(), i.value.slice(at + 1).trim()]; };
+    preview(box, [a, b], () => (pair(a)[1] && pair(b)[1] ? ENTAILMENTS[entailment({ a: pair(a), b: pair(b) })] : ''));
+    return () => ({ a: pair(a), b: pair(b) });
+  },
+
   'sem-compose'(box, q) {
     const tree = field(box, 'The sentence as a bracketed tree, such as [S [NP [N Ann]] [VP [V smokes]]]', q?.tree, 3);
+    const sentence = field(box, 'The English sentence, if the tree has moved a phrase from where it is said (optional)', q?.sentence);
     el('p', { className: 'muted' }, box, `Words that have meanings built in: ${Object.keys(LEXICON).join(', ')}.`);
     preview(box, [tree], () => (tree.value.trim() ? compose(parseBracket(tree.value.trim()), q?.lexicon || LEXICON).rows.map(r => `${r.label} “${r.words}”: ${showType(r.type)}  ${r.formula}`).join('\n') : ''));
-    return () => ({ tree: tree.value.trim(), ...(q?.lexicon ? { lexicon: q.lexicon } : {}) });
+    return () => ({ tree: tree.value.trim(), sentence: sentence.value.trim(), ...(q?.lexicon ? { lexicon: q.lexicon } : {}) });
   },
 };
 

@@ -52,8 +52,8 @@ The **Glosses** tab sets out interlinear glossed examples: each word of the exam
 Everything here is marked automatically.
 
 - **Template spaces** for Syntax, Phonetics, Phonology and Semantics, open to anyone: X-bar trees; symbols, natural
-  classes and transcription; phonemes, ordered rules, paradigms, syllables, stress and tone; types, truth in a model,
-  lambda expressions and composition. Phonology also has phoneme and rule workbenches.
+  classes and transcription; phonemes, ordered rules, paradigms, syllables, stress and tone; truth in a model, extensions, types,
+  lambda expressions and reduction, translation into logic, composition, scope and entailment. Phonology also has phoneme and rule workbenches.
 - **A skill is passed** once it is right in 2 different questions. Right on the first try earns a star.
 - **Make a course.** Weeks of questions: ready-made ones, your own (with **Try it as a student**), or old worksheets
   brought in from Word, text, LaTeX, pictures of trees or earlier assignment files. Publish an online class, or copy a practice link for a week or for all of it.

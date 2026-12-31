@@ -3,7 +3,8 @@ import * as intro from './intro-content.js';
 import { wordsOf } from './assignment.js';
 import { SAMPLE } from './assignment.js';
 import { SYLLABLE_PROBLEMS, STRESS_PROBLEMS, DISTRIBUTION, DERIVATION, PARADIGMS, CLASS_DRILLS, SYMBOL_DRILLS, LINE_PROBLEMS, TONE_PROBLEMS } from './phon-problems.js';
-import { TYPE_QUESTIONS, TRUTH_QUESTIONS, LAMBDA_QUESTIONS, COMPOSE_QUESTIONS } from './sem-content.js';
+import { TYPE_QUESTIONS, TRUTH_QUESTIONS, LAMBDA_QUESTIONS, COMPOSE_QUESTIONS, MORE_TRUTH_QUESTIONS, MORE_TYPE_QUESTIONS, MORE_LAMBDA_QUESTIONS,
+  DENOTATION_QUESTIONS, REDUCE_QUESTIONS, TRANSLATE_QUESTIONS, SCOPE_QUESTIONS, ENTAIL_QUESTIONS, MORE_COMPOSE_QUESTIONS, GAP_COMPOSE_QUESTIONS } from './sem-content.js';
 
 const tree = (key, i) => ({ id: 'x' + i, type: 'tree', sentence: SAMPLE.items.find(it => it.keys[0] === key)?.sentence || wordsOf(key).join(' '), keys: [key] });
 const symbols = SYMBOL_DRILLS.map((s, i) => ({ id: 'sym' + i, type: 'symbol', sound: s }));
@@ -65,11 +66,18 @@ export const TEMPLATES = [
     { title: 'Syllables and stress', questions: [...of(SYLLABLE_PROBLEMS, 'syllable'), ...of(STRESS_PROBLEMS, 'stress')] },
     { title: 'Tone', questions: [...of(LINE_PROBLEMS, 'lines'), ...of(TONE_PROBLEMS, 'tone')] },
   ]),
-  course('tpl-semantics', 'semantics', 'Semantics', 'Types, truth in a model, lambda expressions and composition, after Heim and Kratzer.', [
-    { title: 'True or false', questions: sem(TRUTH_QUESTIONS, 'sem-truth') },
-    { title: 'Semantic types', questions: sem(TYPE_QUESTIONS, 'sem-type') },
-    { title: 'Writing meanings', questions: sem(LAMBDA_QUESTIONS, 'sem-lambda') },
-    { title: 'Composing sentences', questions: sem(COMPOSE_QUESTIONS, 'sem-compose') },
+  course('tpl-semantics', 'semantics', 'Semantics', 'Truth, types, lambda expressions, composition, scope and entailment, after Heim and Kratzer.', [
+    { title: 'True or false', questions: sem([...TRUTH_QUESTIONS, ...MORE_TRUTH_QUESTIONS], 'sem-truth') },
+    { title: 'Properties and sets', questions: sem(DENOTATION_QUESTIONS, 'sem-denotation') },
+    { title: 'Semantic types', questions: sem([...TYPE_QUESTIONS, ...MORE_TYPE_QUESTIONS], 'sem-type') },
+    { title: 'Writing meanings', questions: sem([...LAMBDA_QUESTIONS, ...MORE_LAMBDA_QUESTIONS], 'sem-lambda') },
+    { title: 'Simplifying', questions: sem(REDUCE_QUESTIONS, 'sem-reduce') },
+    { title: 'From English to logic', questions: sem(TRANSLATE_QUESTIONS, 'sem-translate') },
+    { title: 'Composing sentences', questions: sem([...COMPOSE_QUESTIONS.slice(0, 2), COMPOSE_QUESTIONS[3], ...MORE_COMPOSE_QUESTIONS.slice(0, 1)], 'sem-compose') },
+    { title: 'Modifiers', questions: sem([COMPOSE_QUESTIONS[2], ...MORE_COMPOSE_QUESTIONS.slice(1)], 'sem-compose') },
+    { title: 'Relative clauses and raised quantifiers', questions: sem([COMPOSE_QUESTIONS[4], ...GAP_COMPOSE_QUESTIONS], 'sem-compose') },
+    { title: 'Scope', questions: sem(SCOPE_QUESTIONS, 'sem-translate') },
+    { title: 'Entailment', questions: sem(ENTAIL_QUESTIONS, 'sem-entail') },
   ]),
 ];
 

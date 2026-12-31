@@ -257,16 +257,9 @@ export function truth(src, model) {
   return v;
 }
 
-// Do two formulas mean the same? Checked by trying them in many small made-up models: a formula that differs from the
-// key anywhere among these is not equivalent to it. -> { same, why }
-export function equivalent(answer, key) {
-  const a = typeof answer === 'string' ? parse(answer) : answer, k = typeof key === 'string' ? parse(key) : key;
-  const constants = new Map();
-  const want = typecheck(k, constants);
-  let got;
-  try { got = typecheck(a, constants); } catch (e) { return { same: false, why: e.message }; }
-  if (!sameType(want, got)) return { same: false, why: `Your formula has type ${showType(got)}; the answer has type ${showType(want)}.` };
-
+// Many small made-up models, the same ones every time. `check(value)` is given a way to work out an expression in one
+// model and returns false to stop: what it was looking for has been found.
+function inModels(constants, check) {
   let seed = 7;
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const individuals = ['d1', 'd2', 'd3'];
@@ -282,13 +275,50 @@ export function equivalent(answer, key) {
   };
   for (let trial = 0; trial < 400; trial++) {
     const values = new Map([...constants].map(([name, type]) => [name, value(type)]));
-    // feed both functions the same arguments until they give a plain value
-    let va = evaluate(a, values, individuals), vk = evaluate(k, values, individuals), t = want;
-    while (typeof t === 'object') { const arg = value(t.a); va = va(arg); vk = vk(arg); t = t.b; }
-    if (va !== vk) return { same: false, why: 'There is a situation where your formula and the answer come out differently.' };
+    if (!check(x => evaluate(x, values, individuals), value)) return false;
   }
-  return { same: true, why: '' };
+  return true;
 }
+
+// Do two formulas mean the same? A formula that differs from the key in any of the models is not equivalent to it.
+// -> { same, why }
+export function equivalent(answer, key) {
+  const a = typeof answer === 'string' ? parse(answer) : answer, k = typeof key === 'string' ? parse(key) : key;
+  const constants = new Map();
+  const want = typecheck(k, constants);
+  let got;
+  try { got = typecheck(a, constants); } catch (e) { return { same: false, why: e.message }; }
+  if (!sameType(want, got)) return { same: false, why: `Your formula has type ${showType(got)}; the answer has type ${showType(want)}.` };
+
+  const same = inModels(constants, (work, value) => {
+    // feed both functions the same arguments until they give a plain value
+    let va = work(a), vk = work(k), t = want;
+    while (typeof t === 'object') { const arg = value(t.a); va = va(arg); vk = vk(arg); t = t.b; }
+    return va === vk;
+  });
+  return same ? { same: true, why: '' } : { same: false, why: 'There is a situation where your formula and the answer come out differently.' };
+}
+
+// Is the second sentence true in every model where the first one is?
+export function entails(premise, conclusion) {
+  const p = typeof premise === 'string' ? parse(premise) : premise, c = typeof conclusion === 'string' ? parse(conclusion) : conclusion;
+  const constants = new Map();
+  for (const x of [p, c]) if (typecheck(x, constants) !== T) throw new Error('Only sentences (type t) can entail one another.');
+  return inModels(constants, work => !work(p) || work(c));
+}
+
+// The names a formula uses, with how many arguments each takes: like(x, y) -> ['like', 2], ann -> ['ann', 0]
+export function vocabulary(x, out = new Map()) {
+  let head = x, args = 0;
+  while (head.k === 'app') { vocabulary(head.x, out); head = head.f; args++; }
+  if (head.k === 'const') out.set(head.name, Math.max(args, out.get(head.name) || 0));
+  else if (head.k === 'lam' || head.k === 'q') vocabulary(head.body, out);
+  else for (const part of [head.x, head.y]) if (part) vocabulary(part, out);
+  return out;
+}
+
+// Is there still a λ-expression applied to something, so that the formula can be simplified?
+export const reducible = x => (x.k === 'app' && x.f.k === 'lam') || [x.f, x.x, x.y, x.body].some(part => !!part && typeof part === 'object' && reducible(part));
 
 // ---------------------------------------------------------------- tidying up: beta reduction
 
