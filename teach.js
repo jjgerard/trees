@@ -33,8 +33,12 @@ function load() {
   carryOver();
 }
 let warned = false;
+const ltiDrafts = () => `trees-studio-lti ${lti.who} ${lti.course.id}`;
 function save() {
-  if (ltiCode) return;
+  if (ltiCode) {                                                             // only what is half done: the rest is the server's
+    if (lti?.course) try { localStorage.setItem(ltiDrafts(), JSON.stringify(S.drafts)); } catch (e) { /* storage blocked */ }
+    return;
+  }
   try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {
     if (!warned) { warned = true; TS.toast('This browser is not saving your work. Do not close the page until you have sent or downloaded it.'); }
   }
@@ -936,7 +940,7 @@ function ltiHome(root) {
     return coursePage(root);
   }
   el('h1', {}, root, 'Add exercises to your course');
-  el('p', { className: 'muted' }, root, 'Choose one week. Students do it inside your course, it is marked for them, and the mark goes to your gradebook.');
+  el('p', { className: 'muted' }, root, 'Pick a subject, then press Add beside one week. Students do it inside your course, it is marked for them, and the mark goes to your gradebook.');
   const out = el('div');
   const add = async (course, week) => {
     out.textContent = '';
@@ -949,23 +953,26 @@ function ltiHome(root) {
       f.submit();
     } catch (e) { out.textContent = ''; say(out, e.message, 'fail'); }
   };
-  const list = (title, weeks, source) => {
-    el('h2', {}, root, title);
+  // one line for each course, opened to show its weeks, so the whole choice fits on a screen
+  const list = (parent, title, weeks, source, open = false) => {
+    const d = el('details', { className: 'p-card', open }, parent);
+    el('summary', {}, d, title);
     for (const w of weeks.filter(w => w.questions)) {
-      const box = card(root);
-      button(box, w.title, () => add(source, w.id), 'p-title');
-      el('div', { className: 'muted' }, box, plural(w.questions, 'question'));
+      const line = row(d, 'p-row p-pick');
+      el('span', {}, line, `${w.title} (${plural(w.questions, 'question')})`);
+      button(line, 'Add', () => add(source, w.id), 'strong').setAttribute('aria-label', 'Add ' + w.title);
     }
   };
   root.append(out);
-  for (const c of lti.mine || []) list(c.title, c.weeks.map(w => ({ id: w.id, title: w.title, questions: w.questions.length })), { course: c });
-  el('h2', {}, root, 'My own questions');
-  el('p', { className: 'muted' }, root, 'On lingonline.org, open your course and press “Save a backup of this course”. Then choose that file here.');
+  for (const c of lti.mine || []) list(root, c.title, c.weeks.map(w => ({ id: w.id, title: w.title, questions: w.questions.length })), { course: c }, true);
+  el('h2', {}, root, 'Ready-made exercises');
+  for (const t of lti.readyMade) list(root, t.title, t.weeks, { template: t.id });
+  el('h2', {}, root, 'Or use your own questions');
+  el('p', { className: 'muted' }, root, 'Only if you have made a course on lingonline.org: open it there, press “Save a backup of this course”, then choose that file here.');
   fileInput(row(root), 'Choose a course file…', '.json', false, async ([f]) => {
     try { lti.mine = [readCourse(JSON.parse(await f.text()))]; redraw(); }
     catch (e) { out.textContent = ''; say(out, e instanceof SyntaxError ? 'That file is not a course.' : e.message, 'fail'); }
   });
-  for (const t of lti.readyMade) list(`Ready-made: ${t.title}`, t.weeks, { template: t.id });
 }
 async function ltiCall(path, body, token) {
   let r;
@@ -998,6 +1005,7 @@ async function ltiStart() {
       const r = await ltiCall('/courses/list', {}, d.token);
       for (const e of r.enrolled) if (e.course.id === d.course.id) { S.joined[e.course.id] = e.course; S.progress[e.course.id] = e.progress; }
     } else if (d.mode === 'preview') S.own = { [d.course.id]: readCourse(d.course) };
+    if (d.course) try { S.drafts = JSON.parse(localStorage.getItem(ltiDrafts())) || {}; } catch (e) { /* storage blocked */ }
     // questions without their answers can only be marked by the server
     if (d.mode === 'preview' && !d.answers) { lti = null; ltiProblem = 'Only the instructor who added this item can preview it. Students can open it as usual.'; }
   } catch (e) { ltiProblem = e.message; }

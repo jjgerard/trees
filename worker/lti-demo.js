@@ -34,31 +34,42 @@ body{font:15px system-ui,sans-serif;margin:0;background:#f4f4f5;color:#222}.tag{
 header{background:#262626;color:#fff;padding:13px 20px;font-weight:600}main{max-width:1100px;margin:0 auto;padding:18px}
 .row{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px 16px;margin:8px 0;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 a.btn{border:1px solid #1d4ed8;color:#1d4ed8;border-radius:6px;padding:7px 14px;font-weight:600;text-decoration:none;background:#fff}a.btn.full{background:#1d4ed8;color:#fff}
-iframe{width:100%;height:720px;border:1px solid #bbb;border-radius:8px;background:#fff}table{border-collapse:collapse;background:#fff;width:100%}td,th{border:1px solid #ddd;padding:10px;text-align:left}
-.muted{color:#666;font-size:13px}</style>
+iframe{flex:1;min-height:420px;width:100%;border:0;background:#fff}.bar{display:flex;gap:14px;align-items:center;padding:8px 20px;background:#fff;border-bottom:1px solid #ddd}
+.done{background:#e7f6e7;border:1px solid #9bd09b;border-radius:8px;padding:12px 16px;font-weight:600}table{border-collapse:collapse;background:#fff;width:100%}td,th{border:1px solid #ddd;padding:10px;text-align:left}
+.muted{color:#666;font-size:13px}.row span{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){body.item .tag,body.item header{display:none}.bar{padding:6px 10px;font-size:13px}.bar a{white-space:nowrap}}</style>
 <div class="tag">Practice learning system, not Blackboard. Made-up people; everything here is deleted after a week.</div>
 <header>LING101 Introduction to Linguistics</header>`;
 
-async function home(env, origin, id) {
-  const added = (await items(env, id)).map(r => ({ key: r.key, ...JSON.parse(r.data) }));
+// a course page, as a learning system has one: what is in it, and the marks
+async function home(env, origin, id, added) {
+  const list = (await items(env, id)).map(r => ({ key: r.key, ...JSON.parse(r.data) }));
   const scores = new Map((await all(env, "SELECT key, data FROM lti_demo WHERE run = ? AND kind = 'score'", id)).map(r => [r.key, JSON.parse(r.data).scoreGiven]));
-  const open = (who, item) => `${origin}/lti/demo/start?run=${id}&who=${who}${item ? '&item=' + item : ''}`;
-  const content = added.map(it => `<div class="row"><b>${escape(it.title)}</b><span>
-    <a class="btn" target="frame" href="${open('instructor', it.key)}">Preview as instructor</a>
-    <a class="btn full" target="frame" href="${open('aoife', it.key)}">Open as Aoife (student)</a>
-    <a class="btn full" target="frame" href="${open('ben', it.key)}">Open as Ben (student)</a></span></div>`).join('');
-  const grades = added.length ? `<table><tr><th>Student</th>${added.map(it => `<th>${escape(it.title)}</th>`).join('')}</tr>${['aoife', 'ben'].map(who =>
-    `<tr><td>${PEOPLE[who]}</td>${added.map(it => `<td>${scores.get(it.line + ' ' + who) ?? '–'}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="muted">Nothing to mark yet.</p>';
-  return html(`${PAGE}<main><h2>Content</h2>${content || '<p class="muted">The course is empty.</p>'}
-    <p><a class="btn" target="frame" href="${open('instructor')}">+ Add LingOnline (as instructor)</a></p>
-    <iframe name="frame" title="The tool, as it opens inside the course" allow="clipboard-write"></iframe>
-    <h2>Gradebook <a class="btn" href="${origin}/lti/demo?run=${id}">Refresh</a></h2>${grades}</main>`);
+  const open = (who, item) => `${origin}/lti/demo?run=${id}&who=${who}${item ? '&item=' + item : ''}`;
+  const fresh = list.find(it => it.key === added);
+  const content = list.map(it => `<div class="row"><b>${escape(it.title)}</b><span>
+    <a class="btn" href="${open('instructor', it.key)}">Preview as instructor</a>
+    <a class="btn full" href="${open('aoife', it.key)}">Open as Aoife (student)</a>
+    <a class="btn full" href="${open('ben', it.key)}">Open as Ben (student)</a></span></div>`).join('');
+  const grades = list.length ? `<table><tr><th>Student</th>${list.map(it => `<th>${escape(it.title)} (out of 100)</th>`).join('')}</tr>${['aoife', 'ben'].map(who =>
+    `<tr><td>${PEOPLE[who]}</td>${list.map(it => `<td>${scores.get(it.line + ' ' + who) ?? '<span class="muted">Not started</span>'}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="muted">Nothing to mark yet.</p>';
+  return html(`${PAGE}<main>${fresh ? `<p class="done">✓ Added “${escape(fresh.title)}”. Your students can open it now.</p>` : ''}
+    <h2>Content</h2>${content || '<p class="muted">The course is empty. Start by adding some exercises.</p>'}
+    <p><a class="btn" href="${open('instructor')}">+ Add LingOnline exercises (as instructor)</a></p>
+    <h2>Gradebook</h2>${grades}</main>`);
+}
+
+// the tool on a page of its own, as a learning system shows an item
+function item(origin, id, who, key) {
+  const start = `${origin}/lti/demo/start?run=${id}&who=${who}${key ? '&item=' + key : ''}`;
+  return html(`${PAGE}<div class="bar"><a class="btn" href="${origin}/lti/demo?run=${id}">← Back to the course</a> <span>You are <b>${PEOPLE[who]}</b></span></div>
+    <iframe title="LingOnline" allow="clipboard-write" src="${escape(start)}"></iframe><style>body{display:flex;flex-direction:column;height:100vh;height:100dvh}</style><script>document.body.className='item'</script>`);
 }
 
 export async function demo(env, req) {
   const url = new URL(req.url), origin = url.origin, path = url.pathname, q = url.searchParams, id = q.get('run') || '';
   if (path === '/lti/demo') {
-    if (id && await known(env, id)) return home(env, origin, id);
+    if (id && await known(env, id)) return PEOPLE[q.get('who')] ? item(origin, id, q.get('who'), q.get('item')) : home(env, origin, id, q.get('added'));
     await tidy(env, origin);
     const { n } = await one(env, "SELECT COUNT(*) AS n FROM lti_demo WHERE kind = 'run' AND updated > ?", Date.now() - 864e5);
     if (n >= MAX_RUNS_A_DAY) return html('<p>The practice system is busy. Try again tomorrow.</p>', 429);
@@ -93,11 +104,12 @@ export async function demo(env, req) {
   // the week the instructor picked
   if (path === '/lti/demo/return' && req.method === 'POST') {
     const c = await verify(new URLSearchParams(await req.text()).get('JWT'), [publicJwk(env)]);
-    const item = c?.['https://purl.imsglobal.org/spec/lti-dl/claim/content_items']?.[0];
-    if (!item || c.aud !== origin + '/lti/demo' || !await known(env, id) || (await items(env, id)).length >= 20) return html('<p>That could not be added.</p>', 400);
+    const chosen = c?.['https://purl.imsglobal.org/spec/lti-dl/claim/content_items']?.[0];
+    if (!chosen || c.aud !== origin + '/lti/demo' || !await known(env, id) || (await items(env, id)).length >= 20) return html('<p>That could not be added.</p>', 400);
     const key = random(6);
-    await put(env, id, 'item', key, { title: item.title, custom: item.custom, line: key });
-    return html(`<p style="font:16px system-ui;margin:2em">Added “${escape(item.title)}” to the course.</p><script>parent.location.reload()</script>`);
+    await put(env, id, 'item', key, { title: chosen.title, custom: chosen.custom, line: key });
+    const back = `${origin}/lti/demo?run=${id}&added=${key}`;
+    return html(`<p style="font:16px system-ui;margin:2em">Added. <a target="_top" href="${escape(back)}">Back to the course</a></p><script>top.location.replace(${JSON.stringify(back)})</script>`);
   }
   return html('<p>There is nothing here.</p>', 404);
 }

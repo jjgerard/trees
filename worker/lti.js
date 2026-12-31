@@ -125,7 +125,7 @@ async function launch(env, origin, form) {
 
   const code = random(32);
   await run(env, 'DELETE FROM lti_codes WHERE expires < ?', Date.now());
-  await run(env, 'INSERT INTO lti_codes (hash, user_id, data, expires) VALUES (?, ?, ?, ?)', await sha(code), userId, JSON.stringify({ ...data, name }), Date.now() + CODE_LIFE);
+  await run(env, 'INSERT INTO lti_codes (hash, user_id, data, expires) VALUES (?, ?, ?, ?)', await sha(code), userId, JSON.stringify({ ...data, name, who: userId }), Date.now() + CODE_LIFE);
   return new Response(null, { status: 302, headers: { Location: env.SITE_URL + 'app.html?lti=' + code, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 }
 

@@ -548,3 +548,5 @@ button.p-quiet, .p-wrap button.p-quiet { border-color: transparent; background: 
 
 /* opened inside a learning system: it has its own menus */
 body.lti:not(.tree-q) #bar, body.lti #bar .brand, body.lti #seg-tab, body.lti #btn-about, body.lti #btn-help, body.lti #btn-export, body.lti #btn-newtree { display: none !important; }
+.p-card summary { font-weight: 700; cursor: pointer; }
+.p-pick { justify-content: space-between; flex-wrap: nowrap; margin-top: 10px; }

@@ -61,12 +61,12 @@ test('an instructor adds a week, a student does it, and the mark reaches the gra
   assert.equal(kim.mode, 'student');
   assert.equal(kim.course.weeks.length, 1);
   assert.ok(kim.course.weeks[0].questions.every(q => !q.keys), 'a student is never sent the answers');
-  assert.match(await s.gradebook(run), /Aoife Example<\/td><td>–/);
+  assert.match(await s.gradebook(run), /Aoife Example<\/td><td><span class="muted">Not started/);
   const q = week.questions[0];
   const right = await s.api('/courses/attempt', { id: kim.course.id, question: q.id, answer: { tree: q.keys[0] } }, kim.token);
   assert.equal(right.result.pass, true);
   assert.match(await s.gradebook(run), new RegExp(`Aoife Example</td><td>${Math.round(100 / week.questions.length)}<`));
-  assert.match(await s.gradebook(run), /Ben Example<\/td><td>–/);
+  assert.match(await s.gradebook(run), /Ben Example<\/td><td><span class="muted">Not started/);
   // opened again, the work is still there
   const again = await s.open(run, 'aoife', item);
   assert.ok((await s.api('/courses/list', {}, again.token)).enrolled[0].progress[q.id].ok);
