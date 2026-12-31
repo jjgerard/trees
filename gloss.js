@@ -598,6 +598,7 @@ function setTab(tab, push) {
   document.dispatchEvent(new Event('studio-tab'));                  // teach.js borrows the tree editor
 }
 const tabOfHash = () => {
+  if (/[?&]lti=/.test(location.search)) return 'teach';               // opened inside a learning system
   const h = location.protocol === 'file:' && location.hash !== '#gloss' ? '' : location.hash;
   return h === '#gloss' ? 'gloss' : /^#(ipa|phon)$/.test(h) ? 'ipa' : /^#(teach|mark|course=|join-course=)/.test(h) ? 'teach' : 'trees';
 };
