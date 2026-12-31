@@ -312,5 +312,11 @@ test('the dashboard is for the owner only, and counts what was read', async () =
   assert.equal(d.photos.kinds.tree, 2);
   assert.equal(d.photos.accounts[0].used, 2);
   assert.equal(d.people.total, 2);
+  assert.deepEqual(d.people.accounts.map(a => a.email).sort(), ['kim@uni.example', 'sam@uni.example']);
+  await s.env.DB.prepare("INSERT INTO users (id, provider, subject, email, verified, created) VALUES (?, 'lti', ?, '', 0, ?)").bind('p1', 'https://w.example/lti/demo|1', Date.now()).run();
+  const after = await s.call('/admin/stats', { body: {}, token });
+  assert.equal(after.people.total, 2);
+  assert.equal(after.people.practice, 1);
+  assert.equal(after.people.days.at(-1).n, 2);
   assert.deepEqual(d.visits, { off: true });
 });

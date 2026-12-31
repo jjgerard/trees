@@ -2,6 +2,8 @@
 import { licence, isClass, classSize, poolOf, allowance } from './accounts.js';
 
 const DAY = 864e5, TOP = 50;
+// accounts made by trying out the built-in practice learning system (lti-demo.js): not people, so not counted
+const PRACTICE = "(u.provider = 'lti' AND u.subject LIKE '%/lti/demo|%')";
 const KEPT = 180, WIDEST = 90;                                   // days Cloudflare keeps, and the most it gives at once
 const all = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
 const one = (env, sql, ...args) => env.DB.prepare(sql).bind(...args).first();
@@ -41,9 +43,19 @@ async function photos(env, { days, before }) {
 
 async function people(env, { days, before }) {
   const since = Date.parse(days[0]);
-  const { n: total } = await one(env, 'SELECT COUNT(*) AS n FROM users');
-  const joined = await all(env, "SELECT date(created / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM users WHERE created >= ? AND created < ? GROUP BY day", since, Date.parse(days.at(-1)) + DAY);
-  const { n: earlier } = await one(env, 'SELECT COUNT(*) AS n FROM users WHERE created >= ? AND created < ?', Date.parse(before[0]), since);
+  const { n: total } = await one(env, `SELECT COUNT(*) AS n FROM users u WHERE NOT ${PRACTICE}`);
+  const { n: practice } = await one(env, `SELECT COUNT(*) AS n FROM users u WHERE ${PRACTICE}`);
+  // online classes are optional, so their tables may not be there
+  const tally = async sql => { try { return new Map((await all(env, sql)).map(r => [r.id, r.n])); } catch { return new Map(); } };
+  const joined = await tally('SELECT user_id AS id, COUNT(*) AS n FROM enrolments GROUP BY user_id');
+  const published = await tally('SELECT owner_id AS id, COUNT(*) AS n FROM courses GROUP BY owner_id');
+  const accounts = [];
+  for (const u of await all(env, `SELECT u.id, u.email, u.verified, u.provider, u.created, u.credits FROM users u WHERE NOT ${PRACTICE} ORDER BY u.created DESC LIMIT 200`)) {
+    const l = await licence(env, u);
+    accounts.push({ email: u.email, via: u.provider, created: u.created, plan: l.free ? 'free' : l.plan, credits: u.credits, joined: joined.get(u.id) || 0, published: published.get(u.id) || 0 });
+  }
+  const signups = await all(env, `SELECT date(u.created / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM users u WHERE u.created >= ? AND u.created < ? AND NOT ${PRACTICE} GROUP BY day`, since, Date.parse(days.at(-1)) + DAY);
+  const { n: earlier } = await one(env, `SELECT COUNT(*) AS n FROM users u WHERE u.created >= ? AND u.created < ? AND NOT ${PRACTICE}`, Date.parse(before[0]), since);
 
   const classes = [];
   const owners = await all(env, `SELECT u.id, u.email, u.verified FROM users u
@@ -59,7 +71,7 @@ async function people(env, { days, before }) {
 
   const monthly = await all(env, "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'ACTIVE' GROUP BY plan");
   const sold = await all(env, "SELECT COALESCE(plan, 'pack') AS plan, COUNT(*) AS n FROM orders WHERE status = 'PAID' GROUP BY 1");
-  return { total, before: earlier, days: series(days, joined), classes, monthly, sold };
+  return { total, practice, accounts, before: earlier, days: series(days, signups), classes, monthly, sold };
 }
 
 async function online(env) {
@@ -67,7 +79,7 @@ async function online(env) {
       (SELECT COUNT(*) FROM enrolments e WHERE e.course = c.id) AS students,
       (SELECT COUNT(*) FROM attempts a WHERE a.course = c.id) AS answers,
       (SELECT MAX(a.updated) FROM attempts a WHERE a.course = c.id) AS active
-    FROM courses c LEFT JOIN users u ON u.id = c.owner_id ORDER BY students DESC, c.updated DESC LIMIT ${TOP}`) };
+    FROM courses c LEFT JOIN users u ON u.id = c.owner_id WHERE u.id IS NULL OR NOT ${PRACTICE} ORDER BY students DESC, c.updated DESC LIMIT ${TOP}`) };
 }
 
 // Cloudflare Web Analytics. What the page can filter by, and what Cloudflare calls each:

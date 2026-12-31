@@ -23,6 +23,7 @@ const fullDay = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', m
 const regions = new Intl.DisplayNames(['en-GB'], { type: 'region' });
 const country = c => { try { return regions.of(c) || c; } catch (e) { return c || 'Unknown'; } };
 const PLANS = { class30: 'Small class licence', class60: 'Big class licence', low: 'Low use', medium: 'Medium use', high: 'High use', pack: 'Photo bundle', free: 'Free list' };
+const VIA = { google: 'Google', microsoft: 'Microsoft', email: 'Emailed code', lti: 'Learning system' };
 const VIEWS = { overview: 'Overview', visitors: 'Visitors', photos: 'Photo reads', accounts: 'Accounts and sales', courses: 'Online courses' };
 const RANGES = { today: 'Today', yesterday: 'Yesterday', 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', custom: 'Choose dates' };
 const TABLES = { sites: ['Site', k => k], countries: ['Country', country], pages: ['Page', k => k], referrers: ['Came from', k => k || 'Direct or unknown'],
@@ -211,7 +212,9 @@ const PAGES = {
     const p = data.people;
     if (!p.days) return trouble(board, p);
     trend(board, ['signups']);
-    el('p', { className: 'muted' }, board, `${num(p.total)} accounts in all.`);
+    el('p', { className: 'muted' }, board, `${num(p.total)} accounts in all.` + (p.practice ? ` ${num(p.practice)} more made by the practice learning system are left out of every figure.` : ''));
+    table(card(board, 'All accounts, newest first'), ['Account', 'Signs in with', 'Created', 'Plan', '#Bought photos left', '#Courses joined', '#Courses published'],
+      (p.accounts || []).map(a => [a.email || '(no email)', VIA[a.via] || a.via, fullDay(a.created), PLANS[a.plan] || 'None', a.credits, a.joined, a.published]), 'No accounts yet.');
     table(card(board, 'Instructor licences'), ['Instructor', '#Students', '#Places', '#Photos used', '#Photo limit', 'Ends'],
       p.classes.map(c => [c.email, c.students, c.seats, c.used, c.limit, c.free ? 'Free' : c.until ? fullDay(c.until) : null]), 'No licences running.');
     table(card(board, 'Sales'), ['What', '#Number'], [
