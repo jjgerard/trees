@@ -196,13 +196,13 @@ export async function unpackAssignment(code) {
 export const SAMPLE = {
   format: 'trees-assignment', version: 1, title: 'Practice sentences', need: 2,
   items: [
-    "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V sleep]]]]]",
-    "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [NP [N' [N dogs]]]]]]]",
-    "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V' [V see] [NP [N' [N dogs]]]] [PP [P' [P in] [NP [N' [N parks]]]]]]]]]",
-    "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V see] [DP [D' [D the] [NP [N' [N dogs]]]]]]]]]",
-    "[IP [NP [N' [N Pat]]] [I' [I will] [VP [V' [V think] [CP [C' [C that] [IP [NP [N' [N dogs]]] [I' [I can] [VP [V' [V swim]]]]]]]]]]]",
-    "[IP [NP [N' [N Kim]]] [I' [I can] [VP [V' [V' [V swim]] [PP [P' [P in] [NP [N' [N lakes]]]]]]]]]",
-    "[IP [DP [D' [D the] [NP [N' [N cat]]]]] [I' [I will] [VP [V' [V chase] [DP [D' [D a] [NP [N' [N dog]]]]]]]]]",
-    "[IP [NP [N' [N Kim]]] [I' [I will] [VP [V' [V say] [CP [C' [C that] [IP [NP [N' [N Pat]]] [I' [I can] [VP [V' [V swim]]]]]]]]]]]",
+    "[TP [NP [N' [N Pat]]] [T' [T will] [VP [V' [V sleep]]]]]",
+    "[TP [NP [N' [N Pat]]] [T' [T will] [VP [V' [V see] [NP [N' [N dogs]]]]]]]",
+    "[TP [NP [N' [N Pat]]] [T' [T will] [VP [V' [V' [V see] [NP [N' [N dogs]]]] [PP [P' [P in] [NP [N' [N parks]]]]]]]]]",
+    "[TP [NP [N' [N Pat]]] [T' [T will] [VP [V' [V see] [DP [D' [D the] [NP [N' [N dogs]]]]]]]]]",
+    "[TP [NP [N' [N Pat]]] [T' [T will] [VP [V' [V think] [CP [C' [C that] [TP [NP [N' [N dogs]]] [T' [T can] [VP [V' [V swim]]]]]]]]]]]",
+    "[TP [NP [N' [N Kim]]] [T' [T can] [VP [V' [V' [V swim]] [PP [P' [P in] [NP [N' [N lakes]]]]]]]]]",
+    "[TP [DP [D' [D the] [NP [N' [N cat]]]]] [T' [T will] [VP [V' [V chase] [DP [D' [D a] [NP [N' [N dog]]]]]]]]]",
+    "[TP [NP [N' [N Kim]]] [T' [T will] [VP [V' [V say] [CP [C' [C that] [TP [NP [N' [N Pat]]] [T' [T can] [VP [V' [V swim]]]]]]]]]]]",
   ].map(key => ({ sentence: wordsOf(key).join(' '), keys: [key] })),
 };

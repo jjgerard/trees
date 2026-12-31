@@ -21,9 +21,9 @@ const sample = SAMPLE.items.map((it, i) => tree(it.keys[0], i));
 
 // t is where something started; the matching subscript says what (drawn as an arrow on the page)
 const MOVEMENT = [
-  "[CP [C' [C Will_i] [IP [NP [N' [N Pat]]] [I' [I t_i] [VP [V' [V sleep]]]]]]]",
-  "[CP [NP_j [N' [N What]]] [C' [C will_i] [IP [NP [N' [N Pat]]] [I' [I t_i] [VP [V' [V see] [NP t_j]]]]]]]",
-  "[CP [PP_j [P' [P Where]]] [C' [C will_i] [IP [NP [N' [N Pat]]] [I' [I t_i] [VP [V' [V' [V sleep]] [PP t_j]]]]]]]",
+  "[CP [C' [C Will_i] [TP [NP [N' [N Pat]]] [T' [T t_i] [VP [V' [V sleep]]]]]]]",
+  "[CP [NP_j [N' [N What]]] [C' [C will_i] [TP [NP [N' [N Pat]]] [T' [T t_i] [VP [V' [V see] [NP t_j]]]]]]]",
+  "[CP [PP_j [P' [P Where]]] [C' [C will_i] [TP [NP [N' [N Pat]]] [T' [T t_i] [VP [V' [V' [V sleep]] [PP t_j]]]]]]]",
 ];
 
 const syntaxQ = sample.concat(MOVEMENT.map((key, i) => tree(key, SAMPLE.items.length + i)));

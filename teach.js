@@ -53,7 +53,8 @@ function carryOver() {
     S.name = old.name || '';
     if (old.current) {
       const a = readAssignment(old.current);
-      if (JSON.stringify(a.items) !== JSON.stringify(SAMPLE.items)) {
+      const said = items => items.map(it => wordsOf(it.keys[0]).join(' ')).join('|');
+      if (said(a.items) !== said(SAMPLE.items)) {
         const c = readCourse(a);
         S.joined[c.id] = c;
         for (const q of c.weeks[0].questions) {
@@ -778,7 +779,7 @@ function treePage(root) {
   side.append(out);
   const typed = el('details', {}, side);
   el('summary', {}, typed, 'I would rather type brackets');
-  const t = el('textarea', { rows: 4, value: start || '', placeholder: '[IP [NP [N\' [N Kim]]] [I\' [I will] [VP [V\' [V sleep]]]]]' }, typed);
+  const t = el('textarea', { rows: 4, value: start || '', placeholder: '[TP [NP [N\' [N Kim]]] [T\' [T will] [VP [V\' [V sleep]]]]]' }, typed);
   t.setAttribute('aria-label', 'The answer in brackets');
   button(row(typed), 'Use these brackets', () => {
     out.textContent = '';

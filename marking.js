@@ -11,7 +11,7 @@ export const SKILLS = {
   'adjuncts': { name: 'Adjuncts', blurb: "An adjunct joins an X' or XP and leaves a node of the same kind above." },
   'specifiers': { name: 'Specifiers', blurb: "A specifier is the sister of X', under XP." },
   'pp-attachment': { name: 'PP attachment', blurb: 'Does the PP go with the noun or with the verb?' },
-  'inflection': { name: 'Inflection', blurb: "I (or T) and the IP (TP) structure." },
+  'inflection': { name: 'Inflection', blurb: "T (or I) and the TP (IP) structure." },
   'clauses': { name: 'Clauses', blurb: 'CP, complementizers and embedded clauses.' },
   'determiners': { name: 'Determiners', blurb: 'Where the determiner goes (DP or NP).' },
   'binary': { name: 'Binary branching', blurb: 'No node has more than two daughters.' },
