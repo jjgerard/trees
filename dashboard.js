@@ -25,7 +25,7 @@ const country = c => { try { return regions.of(c) || c; } catch (e) { return c |
 const PLANS = { class30: 'Small class licence', class60: 'Big class licence', low: 'Low use', medium: 'Medium use', high: 'High use', pack: 'Photo bundle', free: 'Free list' };
 const VIEWS = { overview: 'Overview', visitors: 'Visitors', photos: 'Photo reads', accounts: 'Accounts and sales', courses: 'Online courses' };
 const RANGES = { today: 'Today', yesterday: 'Yesterday', 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', custom: 'Choose dates' };
-const TABLES = { countries: ['Country', country], pages: ['Page', k => k], referrers: ['Came from', k => k || 'Direct or unknown'],
+const TABLES = { sites: ['Site', k => k], countries: ['Country', country], pages: ['Page', k => k], referrers: ['Came from', k => k || 'Direct or unknown'],
   devices: ['Device', k => k], browsers: ['Browser', k => k], systems: ['Operating system', k => k] };
 
 // what is being looked at
@@ -193,7 +193,7 @@ const breakdowns = (board, names) => {
 const PAGES = {
   overview(board) {
     trend(board, ['visits', 'views', 'photos', 'signups']);
-    breakdowns(board, ['countries', 'pages', 'referrers', 'devices']);
+    breakdowns(board, ['sites', 'countries', 'pages', 'referrers', 'devices']);
   },
   visitors(board) {
     trend(board, ['visits', 'views']);
