@@ -121,3 +121,20 @@ test('the practice system and the whole connection can be switched off', async (
   assert.equal((await setup({ LTI_DEMO: 'false' }).get('/lti/demo')).status, 404);
   assert.equal((await setup({ LTI_KEY: '' }).get('/lti/jwks')).status, 404);
 });
+
+test('the instructor who added the item sees every try, and nobody else does', async () => {
+  const s = setup(), run = await s.newRun(), item = await s.add(run, { template: syntax.id, week: week.id });
+  const kim = await s.open(run, 'aoife', item), q = week.questions[0];
+  const check = tree => s.api('/courses/attempt', { id: kim.course.id, question: q.id, answer: { tree } }, kim.token);
+  await check(q.keys[0].replace('[NP ', '[VP '));
+  await check(q.keys[0]);
+  const teacher = await s.open(run, 'instructor', item);
+  const book = await s.api('/courses/gradebook', { id: kim.course.id }, teacher.token);
+  const d = await s.api('/courses/student', { id: kim.course.id, user: book.rows[0].user }, teacher.token);
+  const seen = d.weeks[0].questions[0];
+  assert.deepEqual(seen.tries.map(t => t.pass), [false, true]);
+  assert.ok(seen.tries[0].notes.length > 1, 'says what was wrong');
+  assert.equal(seen.unrecorded, 0);
+  assert.equal((await s.api('/courses/student', { id: kim.course.id, user: book.rows[0].user }, kim.token)).status, 404);
+  assert.equal((await s.api('/courses/gradebook', { id: kim.course.id }, kim.token)).status, 404);
+});

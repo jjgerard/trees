@@ -1808,6 +1808,14 @@ const editorHooks = {
   parse(src) {
     try { return { trees: parseTree(src).map(plainTree) }; } catch (e) { if (!(e instanceof ParseError)) throw e; return { error: e.message }; }
   },
+  // A picture of a bracketing, for reading only (a teacher looking at a student's answer): an svg, or null.
+  picture(src) {
+    let roots;
+    try { roots = parseTree(src); } catch (e) { if (!(e instanceof ParseError)) throw e; return null; }
+    const kept = { doc, marks };
+    doc = { nextId: 1000000, roots, arrows: [], opts: DEFAULT_OPTS() }; marks = null;
+    try { return buildExport().svg; } finally { ({ doc, marks } = kept); }
+  },
   // Show another page: `saved` if there is one, else the words as loose pieces ready to be built on.
   open({ saved, words, allows, onSave }) {
     closeEditor(false); cancelArmed();

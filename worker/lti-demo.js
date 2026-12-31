@@ -23,7 +23,7 @@ async function tidy(env, origin) {
   const old = Date.now() - KEEP, issuer = origin + '/lti/demo';
   const users = "SELECT id FROM users WHERE provider = 'lti' AND substr(subject, 1, ?) = ? AND created < ?";
   const args = [issuer.length + 1, issuer + '|', old];
-  for (const sql of [`DELETE FROM attempts WHERE user_id IN (${users})`, `DELETE FROM enrolments WHERE user_id IN (${users})`, `DELETE FROM lti_grades WHERE user_id IN (${users})`,
+  for (const sql of [`DELETE FROM attempts WHERE user_id IN (${users})`, `DELETE FROM attempt_log WHERE user_id IN (${users})`, `DELETE FROM enrolments WHERE user_id IN (${users})`, `DELETE FROM lti_grades WHERE user_id IN (${users})`,
     `DELETE FROM courses WHERE owner_id IN (${users})`, `DELETE FROM lti_picks WHERE owner_id IN (${users})`, `DELETE FROM sessions WHERE user_id IN (${users})`,
     `DELETE FROM users WHERE id IN (${users})`]) await run(env, sql, ...args);
   await run(env, 'DELETE FROM lti_demo WHERE updated < ?', old);

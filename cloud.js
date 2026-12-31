@@ -84,7 +84,7 @@ export function joinPanel(root, { code, state, save }) {
     if (!signedIn()) return needSignIn(box, 'Sign in to join. It is free. Use the same way of signing in each time.');
     const field = (label, value) => el('input', { type: 'text', value: value || '' }, el('label', { className: 'f' }, box, label));
     const c = field('Class code', code), name = field('Your full name', state.name), number = field('Student number (if you have one)', state.number);
-    el('p', { className: 'muted' }, box, 'Your teacher will see your name, student number, email address, answers and progress.');
+    el('p', { className: 'muted' }, box, 'Your teacher will see your name, student number, email address, progress and every answer you check, right or wrong.');
     button(el('div', { className: 'p-row' }, box), 'Join the class', async () => {
       if (!name.value.trim()) throw new Error('Type your name first.');
       state.name = name.value.trim(); state.number = number.value.trim(); save();
@@ -96,6 +96,8 @@ export function joinPanel(root, { code, state, save }) {
     }, 'strong');
   });
 }
+
+export const student = (id, user) => call('/courses/student', { id, user });
 
 export function editPanel(root, { course, redraw, state, save }) {
   panel(root, box => {
@@ -122,7 +124,7 @@ export function editPanel(root, { course, redraw, state, save }) {
   });
 }
 
-export function resultsPanel(root, { course }) {
+export function resultsPanel(root, { course, go }) {
   panel(root, box => {
     el('h2', {}, box, 'Online class');
     if (!signedIn()) return needSignIn(box, 'Sign in to see the online gradebook.');
@@ -131,12 +133,15 @@ export function resultsPanel(root, { course }) {
       const d = await call('/courses/gradebook', { id: course.id });
       out.textContent = '';
       if (!d.rows.length) { el('p', { className: 'muted' }, out, 'No students have joined yet.'); return; }
+      el('p', { className: 'muted' }, out, 'Press a student’s name to see every answer they checked.');
       const t = el('table', { className: 'p-table p-book' }, el('div', { className: 'p-scroll' }, out));
       const head = el('tr', {}, t);
       for (const h of ['Student', 'Email', ...d.course.weeks.map(w => w.title), 'Skills passed', 'Tries']) el('th', {}, head, h);
       for (const r of d.rows) {
         const tr = el('tr', {}, t);
-        el('td', {}, tr, r.number ? `${r.name} (${r.number})` : r.name);
+        const who = el('button', { type: 'button', className: 'p-link' }, el('td', {}, tr), r.number ? `${r.name} (${r.number})` : r.name);
+        who.title = 'See every answer';
+        who.onclick = () => go({ v: 'student', id: course.id, user: r.user });
         el('td', {}, tr, r.email);
         for (const w of r.weeks) el('td', { className: w.total && w.done === w.total ? 'good' : '' }, tr, `${w.done}/${w.total}`);
         el('td', {}, tr, `${r.passed}/${r.skills.length}`);

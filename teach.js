@@ -1,7 +1,7 @@
 // The Teaching area: your classes, practice by subject, building a course, and collecting results.
 // Trees are drawn in the tree editor beside the side panel; every other question has a page of its own.
 import { isTrace, withoutIndex } from './marking.js';
-import { TYPES, SUBJECTS, SKILLS, readQuestion, checkAnswer, titleOf, subjectOf, sentenceOf, keyProblems, newId } from './questions.js';
+import { TYPES, SUBJECTS, SKILLS, redact, readQuestion, checkAnswer, titleOf, subjectOf, sentenceOf, keyProblems, newId } from './questions.js';
 import { readCourse, newCourse, copyCourse, shareable, merge, attempt, entry, isDone, weekDone, courseSkills, pack, unpack,
   handIn, handInText, readResults, gradebook, toCsv, importText, MAX_WEEKS, MAX_QUESTIONS } from './course.js';
 import { TEMPLATES } from './templates.js';
@@ -272,7 +272,8 @@ function coursePage(root) {
   const bar = row(root);
   if (next) button(bar, totals(src, course)[0] ? 'Carry on' : 'Start', () => go({ v: 'q', src, id, ...next }), 'strong');
   else say(root, 'Every question is done. Well done.', 'pass');
-  if (ltiCode) el('p', { className: 'muted' }, root, course.online ? 'Your answers are saved, and your mark goes to the course gradebook by itself.' : 'This is a preview. Nothing you do here is marked in the gradebook.');
+  if (ltiCode) el('p', { className: 'muted' }, root, course.online ? 'Your answers are saved, your teacher can see each one you check, and your mark goes to the course gradebook by itself.' : 'This is a preview. Nothing you do here is marked in the gradebook.');
+  if (ltiCode && !course.online) button(row(root), 'See what students did', () => go({ v: 'class', id }), 'strong');
   else if (course.online) el('p', { className: 'muted' }, root, 'This is an online class: your teacher sees your progress. There is nothing to send.');
   else if (src === 'joined') button(bar, 'Send my results to my teacher', () => go({ v: 'handin', id }), next ? '' : 'strong');
   if (src === 'tpl') button(bar, 'Teach with this: make my own copy', () => {
@@ -880,7 +881,7 @@ function resultsPage(root) {
   const course = S.own[view.id];
   crumb(root, course.title, { v: 'edit', id: course.id });
   el('h1', {}, root, 'Results');
-  cloud.resultsPanel(root, { course, state: S, redraw });
+  cloud.resultsPanel(root, { course, go });
   const kept = (S.submissions[course.id] ||= []);
   el('h2', {}, root, 'Add results students sent you');
   el('p', { className: 'muted' }, root, 'For students who used a practice link or file. Online class results come in by themselves. Paste emails or messages here (many at once is fine), or choose the attached files.');
@@ -930,7 +931,64 @@ function joinPage(root) {
   cloud.joinPanel(root, { code: view.code, receive, state: S, save });
 }
 
-const VIEWS = { home, course: coursePage, lab: labPage, q: questionPage, handin: handInPage, start: startPage, edit: editPage,
+// ---------------------------------------------------------------- one student, try by try
+function studentPage(root) {
+  const { id, user } = view;
+  button(row(root), '← All students', () => go({ v: ltiCode ? 'class' : 'results', id }), 'p-back');
+  const box = el('div', {}, root);
+  say(box, 'Loading…');
+  cloud.student(id, user).then(d => {
+    if (!box.isConnected) return;
+    box.textContent = '';
+    el('h1', {}, box, d.name);
+    el('p', { className: 'muted' }, box, [d.number, d.email].filter(Boolean).join(' · '));
+    for (const w of d.weeks) {
+      el('h2', {}, box, w.title);
+      for (const item of w.questions) studentQuestion(box, item);
+    }
+  }).catch(e => { box.textContent = ''; say(box, e.message, 'fail'); });
+}
+function studentQuestion(parent, { question: q, done, tries, unrecorded, lastAnswer }) {
+  const wrong = tries.filter(t => !t.pass).length;
+  const d = el('details', { className: 'p-card' }, parent);
+  el('summary', {}, d, `${done ? '✓' : tries.length || unrecorded ? '✗' : '–'} ${titleOf(q)}: ${tries.length || unrecorded ? `${plural(tries.length + unrecorded, 'try', 'tries')}${wrong ? `, ${wrong} wrong` : ''}` : 'not tried'}`);
+  const answered = (box, answer) => {
+    if (q.type === 'tree') {
+      const svg = answer?.tree && TS.editor.picture(answer.tree);
+      if (svg) { svg.setAttribute('class', 'p-picture'); box.appendChild(svg); }
+      else el('p', {}, box, answer?.tree || 'No tree');
+    } else {
+      // the question as the student saw it, filled in as they had it, and not to be changed
+      const shown = el('div', { inert: true }, box);
+      // (an id of its own for each copy: copies sharing one would share their buttons, and lose the ticks)
+      widget(shown, { ...redact(q), id: q.id + '-' + d.querySelectorAll('[inert]').length }, answer);
+    }
+  };
+  // fetched only when opened: a class has many answers, and a drawing is made for each
+  d.addEventListener('toggle', () => {
+    if (!d.open || d.dataset.drawn) return;
+    d.dataset.drawn = '1';
+    if (unrecorded) el('p', { className: 'muted' }, d, `${plural(unrecorded, 'earlier try was', 'earlier tries were')} made before answers were recorded one by one.`);
+    if (lastAnswer) { el('h3', {}, d, 'Last answer'); answered(d, lastAnswer); }
+    tries.forEach((t, i) => {
+      el('h3', { className: t.pass ? 'good' : 'bad' }, d, `${t.pass ? '✓ Right' : '✗ Wrong'}: try ${unrecorded + i + 1}, ${new Date(t.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`);
+      if (t.old) el('p', { className: 'muted' }, d, 'You have changed this question since.');
+      else answered(d, t.answer);
+      if (!t.pass) { const ul = el('ul', { className: 'p-notes' }, d); for (const n of t.notes) el('li', {}, ul, n); }
+    });
+    if (!tries.length && !unrecorded) el('p', { className: 'muted' }, d, 'Nothing checked yet.');
+  });
+}
+// the same list of students, for an instructor inside their learning system
+function classPage(root) {
+  const course = S.own[view.id];
+  if (!course) return go({ v: 'home' }, { push: false });
+  button(row(root), '← ' + course.title, () => go({ v: 'home' }), 'p-back');
+  el('h1', {}, root, 'What students did');
+  cloud.resultsPanel(root, { course, go });
+}
+
+const VIEWS = { student: studentPage, class: classPage, home, course: coursePage, lab: labPage, q: questionPage, handin: handInPage, start: startPage, edit: editPage,
   pick: pickPage, bank: bankPage, form: formPage, tree: treePage, results: resultsPage, join: joinPage };
 
 // ---------------------------------------------------------------- opened from a learning system
