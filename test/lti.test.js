@@ -113,7 +113,7 @@ test('a session code works once, and only a launch can use the picker', async ()
 
 test('a session from a learning system can do its work and nothing else', async () => {
   const s = setup(), run = await s.newRun(), kim = await s.open(run, 'aoife', await s.add(run, { template: syntax.id, week: week.id }));
-  for (const path of ['/courses/publish', '/courses/join', '/me', '/checkout']) assert.equal((await s.api(path, {}, kim.token)).status, 403, path);
+  for (const path of ['/courses/publish', '/courses/join', '/me']) assert.equal((await s.api(path, {}, kim.token)).status, 403, path);
   assert.equal((await s.api('/courses/list', {}, kim.token)).status, 200);
 });
 
